@@ -126,6 +126,13 @@ building binaries or modifying any release, dispatch with `verify_only=true`:
 gh workflow run release.yml --ref YOUR_BRANCH -f tag=YOUR_RELEASE_TAG -f verify_only=true
 ```
 
+If a macOS job was cancelled while waiting for a runner and its draft has no
+assets for that architecture, dispatch **Release Desktop** from main with the
+original tag and `recover_macos` set to `darwin-aarch64` or `darwin-x86_64`.
+This uses an Intel runner to build only the selected target, then verifies
+the complete draft. Check the draft and wait for any running builds for that
+tag to finish before dispatching.
+
 ## Publish
 
 ```bash

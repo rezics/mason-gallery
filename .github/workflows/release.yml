@@ -10,6 +10,11 @@ on:
         description: "Release tag to build, for example v2.7.0"
         required: true
         type: string
+      recover_macos:
+        description: "Build only a missing macOS target on an Intel host, then verify the full draft"
+        type: choice
+        options: [all, darwin-x86_64, darwin-aarch64]
+        default: all
       repair_only:
         description: "Only sign existing release assets and restore updater metadata; do not build or publish a version"
         type: boolean
@@ -28,39 +33,39 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  plan:
+    if: ${{ !inputs.repair_only && !inputs.verify_only && !inputs.assemble_only }}
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    outputs:
+      matrix: ${{ steps.targets.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: targets
+        env:
+          RECOVERY: ${{ inputs.recover_macos }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [[ -n "$RECOVERY" && "$RECOVERY" != all ]]; then
+            [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            draft=$(gh release view "$RELEASE_TAG" --json isDraft,assets)
+            arch=x64
+            if [[ "$RECOVERY" == darwin-aarch64 ]]; then arch=aarch64; fi
+            jq -e --arg arch "_$arch." '.isDraft and all(.assets[]; .name | contains($arch) | not)' <<< "$draft"
+          fi
+          node --input-type=module -e 'import {desktopMatrix} from "./scripts/desktop-matrix.mjs"; console.log("matrix="+JSON.stringify(desktopMatrix(process.env.RECOVERY)))' >> "$GITHUB_OUTPUT"
+
   release:
+    needs: plan
     if: ${{ !inputs.repair_only && !inputs.verify_only && !inputs.assemble_only }}
     name: Build ${{ matrix.name }}
     permissions:
       contents: write
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - name: Windows
-            platform: windows-latest
-            cache: windows
-            args: ""
-            target: windows-x86_64
-            bundle-dir: packages/desktop/src-tauri/target/release/bundle
-          - name: macOS Apple Silicon
-            platform: macos-latest
-            cache: macos-aarch64
-            args: "--target aarch64-apple-darwin"
-            target: darwin-aarch64
-            bundle-dir: packages/desktop/src-tauri/target/aarch64-apple-darwin/release/bundle
-          - name: macOS Intel
-            platform: macos-15-intel
-            cache: macos-x86_64
-            args: "--target x86_64-apple-darwin"
-            target: darwin-x86_64
-            bundle-dir: packages/desktop/src-tauri/target/x86_64-apple-darwin/release/bundle
-          - name: Linux
-            platform: ubuntu-22.04
-            cache: linux
-            args: ""
-            target: linux-x86_64
-            bundle-dir: packages/desktop/src-tauri/target/release/bundle
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
 
     runs-on: ${{ matrix.platform }}
     steps:
