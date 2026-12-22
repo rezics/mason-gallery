@@ -396,6 +396,26 @@ export const webPlatformService: PlatformService = {
     return registry.getBlobUrl(source);
   },
 
+  prepareImageDrag(image, transfer) {
+    const name = image.relativePath.split("/").pop();
+    const url = registry.getBlobUrl(image.source);
+    if (!name || !url) return;
+    // Chromium's drag-to-download format. The explicit download action also
+    // works on browsers that do not expose DownloadURL to the file manager.
+    transfer.effectAllowed = "copy";
+    transfer.setData(
+      "DownloadURL",
+      `application/octet-stream:${name.replaceAll(":", "_")}:${url}`,
+    );
+  },
+
+  downloadOriginal(image) {
+    const link = document.createElement("a");
+    link.href = registry.getBlobUrl(image.source);
+    link.download = image.relativePath.split("/").pop() ?? "";
+    link.click();
+  },
+
   getThumbUrl(): string {
     return "";
   },

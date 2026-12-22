@@ -5,6 +5,7 @@ import type {
   SelectableFileIdentity,
   SortMethod,
   Thumbnail,
+  WImage,
 } from "./index";
 
 export type { Thumbnail };
@@ -389,6 +390,10 @@ export interface PlatformService {
    * don't serve thumbnails (web).
    */
   getThumbUrl(thumbId: string): string;
+
+  dragOriginals?(sources: string[]): Promise<void>;
+  prepareImageDrag?(image: WImage, transfer: DataTransfer): void;
+  downloadOriginal?(image: WImage): void;
 
   deleteFile?(path: string): Promise<void>;
 

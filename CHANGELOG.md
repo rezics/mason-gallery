@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## [2.4.1] - 2026-12-23
+
+### fixed
+- Keep the visible image in place when resizing the gallery or changing column count. The counter and jump controls now use actual tile positions ([#28](https://github.com/rezics/mason-gallery/issues/28)).
+- Drag original files from the desktop grid with their original names, including images inside archives. In browsers, use Download original when dragging to a folder is unsupported ([#29](https://github.com/rezics/mason-gallery/issues/29)).
+
 ## [2.4.0] - 2026-11-26
 
 ### added

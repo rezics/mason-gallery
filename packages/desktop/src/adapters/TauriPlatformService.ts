@@ -211,6 +211,10 @@ export const tauriPlatformService: PlatformService = {
     return `http://localhost:${cachedServerPort}/thumb?source=${encodeURIComponent(source)}&entry=${encodeURIComponent(entry)}&w=${w}`;
   },
 
+  async dragOriginals(sources) {
+    await invoke("drag_originals", { sources });
+  },
+
   async deleteFile(path: string): Promise<void> {
     await invoke("delete_to_trash", { path });
   },

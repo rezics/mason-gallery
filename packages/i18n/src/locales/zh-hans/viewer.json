@@ -1,4 +1,6 @@
 {
+  "downloadOriginal": "下载原图",
+  "dragFailed": "无法拖出原图",
   "deleteConfirm": "将此图片移至回收站？",
   "deleteSuccess": "图片已移至回收站",
   "info": "图片信息",

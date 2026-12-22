@@ -1,6 +1,4 @@
-import type { Positioner } from "masonic";
-import type { RefObject } from "react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import DropZone from "@/components/DropZone";
 import FolderSidebar from "@/components/FolderSidebar";
 import ImageViewer from "@/components/ImageViewer";
@@ -25,58 +23,6 @@ import { useAppStore } from "@/stores/appStore";
 import { useSelectionStore } from "@/stores/selectionStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useViewerStore } from "@/stores/viewerStore";
-
-function useApproxScrollIndex(
-  scrollContainerRef: RefObject<HTMLElement | null>,
-  positionerRef: RefObject<{
-    positioner: Positioner;
-    columnCount: number;
-  } | null>,
-  itemCount: number,
-) {
-  const [currentIndex, setCurrentIndex] = useState(1);
-  const rafRef = useRef(0);
-
-  useEffect(() => {
-    const el = scrollContainerRef.current;
-    if (!el) return;
-
-    const update = () => {
-      const p = positionerRef.current;
-      if (!p || itemCount === 0) {
-        setCurrentIndex(1);
-        return;
-      }
-      const scrollTop = el.scrollTop;
-      const totalHeight = p.positioner.shortestColumn();
-      if (totalHeight <= 0) {
-        setCurrentIndex(1);
-        return;
-      }
-      const avgHeight = totalHeight / (itemCount / p.columnCount);
-      const row = scrollTop / avgHeight;
-      const idx = Math.round(row * p.columnCount) + 1;
-      setCurrentIndex(Math.max(1, Math.min(idx, itemCount)));
-    };
-
-    const onScroll = () => {
-      if (rafRef.current) return;
-      rafRef.current = requestAnimationFrame(() => {
-        update();
-        rafRef.current = 0;
-      });
-    };
-
-    update();
-    el.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      el.removeEventListener("scroll", onScroll);
-      cancelAnimationFrame(rafRef.current);
-    };
-  }, [scrollContainerRef, positionerRef, itemCount]);
-
-  return currentIndex;
-}
 
 export default function HomePage() {
   const t = useI18n();
@@ -118,57 +64,20 @@ export default function HomePage() {
       .filter((img) => img.relativePath.startsWith(prefix));
   }, [allImages, selectedFolder]);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const positionerRef = useRef<{
-    positioner: Positioner;
-    columnCount: number;
-  } | null>(null);
-
-  const handlePositionerReady = useCallback(
-    (positioner: Positioner, columnCount: number) => {
-      positionerRef.current = { positioner, columnCount };
-    },
-    [],
-  );
-
-  const currentIndex = useApproxScrollIndex(
-    scrollContainerRef,
-    positionerRef,
-    images.length,
-  );
-
+  const jumpRef = useRef<((index: number) => void) | null>(null);
+  const [currentIndex, setCurrentIndex] = useState(1);
   const [isJumpInputOpen, setIsJumpInputOpen] = useState(false);
   const [jumpValue, setJumpValue] = useState("");
-
-  const scrollToIndex = useCallback(
-    (index: number) => {
-      const p = positionerRef.current;
-      const el = scrollContainerRef.current;
-      if (!p || !el) return;
-      const clamped = Math.max(0, Math.min(index, images.length - 1));
-      const position = p.positioner.get(clamped);
-      if (position) {
-        const containerHeight = el.clientHeight;
-        const scrollTop =
-          position.top - (containerHeight - position.height) / 2;
-        el.scrollTo(0, Math.max(0, scrollTop));
-      } else {
-        // Estimate position from average height
-        const avgHeight = p.positioner.shortestColumn() / p.positioner.size();
-        el.scrollTo(0, Math.max(0, avgHeight * clamped));
-      }
-    },
-    [images.length],
-  );
 
   const handleJumpConfirm = useCallback(() => {
     const n = Number.parseInt(jumpValue, 10);
     if (!Number.isNaN(n)) {
       const clamped = Math.max(1, Math.min(n, images.length));
-      scrollToIndex(clamped - 1);
+      jumpRef.current?.(clamped - 1);
     }
     setIsJumpInputOpen(false);
     setJumpValue("");
-  }, [jumpValue, images.length, scrollToIndex]);
+  }, [jumpValue, images.length]);
 
   useInputSuspension(isJumpInputOpen);
   const selectionMode = useSelectionStore((state) => state.modeEnabled);
@@ -411,7 +320,7 @@ export default function HomePage() {
                   onClick={openJump}
                   title={t("home:goToImage")}
                 >
-                  ~{currentIndex} / {images.length}
+                  {currentIndex} / {images.length}
                 </button>
               )
             ) : (
@@ -430,7 +339,8 @@ export default function HomePage() {
               <WaterfallGrid
                 scrollContainerRef={scrollContainerRef}
                 images={images}
-                onPositionerReady={handlePositionerReady}
+                jumpRef={jumpRef}
+                onPositionChange={setCurrentIndex}
               />
             </div>
           </div>

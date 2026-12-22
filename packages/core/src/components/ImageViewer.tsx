@@ -1,6 +1,7 @@
 import {
   ChevronLeft,
   ChevronRight,
+  Download,
   FolderOpen,
   Info,
   Pause,
@@ -242,6 +243,18 @@ export default function ImageViewer() {
         <Info />
       </ViewerButton>,
     );
+
+    if (platform.downloadOriginal) {
+      toolbarButtons.push(
+        <ViewerButton
+          key="download"
+          title={t("viewer:downloadOriginal")}
+          onClick={() => platform.downloadOriginal?.(currentImage)}
+        >
+          <Download />
+        </ViewerButton>,
+      );
+    }
 
     if (canReveal) {
       toolbarButtons.push(

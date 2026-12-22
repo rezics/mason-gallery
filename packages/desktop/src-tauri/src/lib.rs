@@ -3,6 +3,7 @@ mod archive_commands;
 pub mod archive_scan;
 pub mod commands;
 pub mod database;
+mod drag_out;
 mod drop;
 mod external_open;
 mod file_commands;
@@ -153,6 +154,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::scan_directory,
+            drag_out::drag_originals,
             drop::classify_drop_paths,
             external_open::take_pending_open_sources,
             commands::list_directory_tree,

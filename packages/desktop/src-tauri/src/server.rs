@@ -72,11 +72,11 @@ fn compute_etag(path: &Path, metadata: &fs::Metadata) -> String {
 
 /// Compute effective policy for an archive URI by merging per-source override
 /// on top of the base. For non-archive URIs, returns the base unchanged.
-fn effective_policy(state: &AppState, uri: &str) -> CachePolicy {
-    let base = state.policy.read().map(|p| p.clone()).unwrap_or_default();
+pub(crate) fn effective_policy(db: &Database, policy: &SharedPolicy, uri: &str) -> CachePolicy {
+    let base = policy.read().map(|p| p.clone()).unwrap_or_default();
     if let Some(rest) = uri.strip_prefix("archive:///") {
         if let Some((archive_path, _)) = rest.split_once('#') {
-            if let Ok(Some(src)) = state.db.get_source_by_path(archive_path) {
+            if let Ok(Some(src)) = db.get_source_by_path(archive_path) {
                 if let Some(json) = src.policy_override.as_deref() {
                     if let Some(over) = parse_override(Some(json)) {
                         return base.merged_with(Some(&over));
@@ -98,7 +98,7 @@ async fn image_handler(
         _ => return (StatusCode::BAD_REQUEST, "Missing 'path' query parameter").into_response(),
     };
 
-    let policy = effective_policy(&state, &raw_path);
+    let policy = effective_policy(&state.db, &state.policy, &raw_path);
     let resolved = match state.image_svc.resolve_original(&raw_path, &policy).await {
         Ok(r) => r,
         Err(msg) => {

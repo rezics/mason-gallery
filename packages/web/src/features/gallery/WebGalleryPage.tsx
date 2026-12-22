@@ -18,8 +18,7 @@ import {
   useInputSuspension,
 } from "@mason-gallery/core/input/useActionInputs";
 import { FolderOpen, LockKeyhole, UploadCloud } from "lucide-react";
-import type { Positioner } from "masonic";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { WebFolderRail } from "./WebFolderRail";
 
 type PreviewImage = {
@@ -340,13 +339,10 @@ export function WebGalleryPage() {
   const totalCount = useViewerStore((s) => s.totalCount);
   const selectedFolder = useAppStore((s) => s.selectedFolder);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const positionerRef = useRef<Positioner | null>(null);
+  const jumpRef = useRef<((index: number) => void) | null>(null);
   const showGridPosition = useSettingsStore((state) => state.showGridPosition);
   const [jumpOpen, setJumpOpen] = useState(false);
   const [jumpValue, setJumpValue] = useState("1");
-  const onPositionerReady = useCallback((positioner: Positioner) => {
-    positionerRef.current = positioner;
-  }, []);
 
   const images = useMemo(() => {
     const withIndex = allImages.map((img, i) => ({ ...img, globalIndex: i }));
@@ -368,13 +364,7 @@ export function WebGalleryPage() {
       Math.min(images.length - 1, Number.parseInt(jumpValue, 10) - 1),
     );
     if (!Number.isFinite(index)) return;
-    const positioner = positionerRef.current;
-    const top =
-      positioner?.get(index)?.top ??
-      (positioner && positioner.size() > 0
-        ? (positioner.shortestColumn() / positioner.size()) * index
-        : 0);
-    scrollContainerRef.current?.scrollTo({ top, behavior: "smooth" });
+    jumpRef.current?.(index);
     setJumpOpen(false);
   };
   const progressValue =
@@ -426,7 +416,7 @@ export function WebGalleryPage() {
               className="min-w-0 flex-1 overflow-auto bg-background p-2"
             >
               <WaterfallGrid
-                onPositionerReady={onPositionerReady}
+                jumpRef={jumpRef}
                 scrollContainerRef={scrollContainerRef}
                 images={images}
               />

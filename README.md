@@ -129,8 +129,8 @@ git pull --ff-only origin main
 task check
 task test
 
-git tag v2.4.0
-git push origin v2.4.0
+git tag v2.4.1
+git push origin v2.4.1
 ```
 
 The tag starts **Release Desktop** and deploys the production Web Worker.

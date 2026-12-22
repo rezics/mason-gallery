@@ -1,8 +1,8 @@
 import { Check, Lock } from "lucide-react";
 import {
+  type Positioner,
   type RenderComponentProps,
   useMasonry,
-  usePositioner,
   useResizeObserver,
 } from "masonic";
 import type { RefCallback, RefObject } from "react";
@@ -12,13 +12,23 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
+import { toast } from "@/components/ui/toast";
 import { usePlatform } from "@/context/PlatformContext";
 import { useThumbnailRequest } from "@/hooks/useThumbnailRequest";
 import { useI18n } from "@/i18n";
 import { getColumnCount } from "@/lib/columnBreakpoints";
+import {
+  anchorAt,
+  anchorTop,
+  appendLayout,
+  type GalleryAnchor,
+  galleryLayout,
+  resolveAnchor,
+} from "@/lib/galleryPosition";
 import { requestArchiveUnlock } from "@/lib/scanActions";
 import { selectableIdentitiesInRange } from "@/lib/selectionIdentity";
 import { useEntryThumbnails } from "@/lib/thumbnailCache";
@@ -69,7 +79,7 @@ function useContainerScroll(ref: RefObject<HTMLElement | null>) {
     };
   }, [ref]);
 
-  return { scrollTop, isScrolling };
+  return { scrollTop, setScrollTop, isScrolling };
 }
 
 function useContainerSize(ref: RefObject<HTMLElement | null>) {
@@ -187,6 +197,23 @@ function ImageCell({
         }
         openViewer(data.globalIndex);
       }}
+      draggable={!!platform.dragOriginals || !!platform.prepareImageDrag}
+      onDragStart={(event) => {
+        if (platform.dragOriginals) {
+          event.preventDefault();
+          const entries = useSelectionStore.getState().entries;
+          const sources = showSelected
+            ? Array.from(entries.values(), (entry) => entry.locator)
+            : [data.source];
+          void platform
+            .dragOriginals(sources)
+            .catch(() =>
+              toast.add({ title: t("viewer:dragFailed"), type: "error" }),
+            );
+        } else {
+          platform.prepareImageDrag?.(data, event.dataTransfer);
+        }
+      }}
       aria-pressed={selectMode ? selected : undefined}
       aria-label={
         selectMode
@@ -198,6 +225,11 @@ function ImageCell({
     >
       <img
         src={fallback || platform.getImageUrl(entry.source)}
+        draggable={
+          platform.dragOriginals || platform.prepareImageDrag
+            ? false
+            : undefined
+        }
         srcSet={srcSet}
         sizes={sizes}
         alt=""
@@ -227,16 +259,15 @@ function ImageCell({
 interface WaterfallGridProps {
   scrollContainerRef: RefObject<HTMLElement | null>;
   images: ImageCellData[];
-  onPositionerReady?: (
-    positioner: ReturnType<typeof usePositioner>,
-    columnCount: number,
-  ) => void;
+  onPositionChange?: (index: number) => void;
+  jumpRef?: RefObject<((index: number) => void) | null>;
 }
 
 export default function WaterfallGrid({
   scrollContainerRef,
   images,
-  onPositionerReady,
+  onPositionChange,
+  jumpRef,
 }: WaterfallGridProps) {
   const scanId = useViewerStore((s) => s.scanId);
   const isRelayout = useViewerStore((s) => s.isRelayout);
@@ -265,7 +296,8 @@ export default function WaterfallGrid({
     [images],
   );
 
-  const { scrollTop, isScrolling } = useContainerScroll(scrollContainerRef);
+  const { scrollTop, setScrollTop, isScrolling } =
+    useContainerScroll(scrollContainerRef);
   const { width, height } = useContainerSize(scrollContainerRef);
 
   useEffect(() => {
@@ -279,68 +311,99 @@ export default function WaterfallGrid({
   }, []);
 
   const containerRef = useRef<HTMLElement>(null);
-  const prevScanIdRef = useRef(scanId);
-  const prevFolderRef = useRef(selectedFolder);
-  const [, forceMeasurementRender] = useState(0);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: scanId triggers restore
-  useLayoutEffect(() => {
-    if (scanId === prevScanIdRef.current) return;
-    const savedScroll =
-      isRelayout && scrollContainerRef.current
-        ? scrollContainerRef.current.scrollTop
-        : null;
-    prevScanIdRef.current = scanId;
-    if (savedScroll !== null && scrollContainerRef.current)
-      scrollContainerRef.current.scrollTop = savedScroll;
-  }, [scanId, scrollContainerRef]);
-
-  useLayoutEffect(() => {
-    if (selectedFolder === prevFolderRef.current) return;
-    prevFolderRef.current = selectedFolder;
-    if (scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0;
-  }, [selectedFolder, scrollContainerRef]);
-
-  const safeWidth = Math.max(width, 1);
-  const columnCount = getColumnCount(safeWidth, breakpoints);
-  // Positioners retain indices. Rebuild on removals without resetting the
-  // incremental measurements of batches appended during a scan.
-  const previousDataset = useRef({ count: images.length, revision: 0 });
-  const datasetRevision =
-    previousDataset.current.revision +
-    (images.length < previousDataset.current.count ? 1 : 0);
-  useLayoutEffect(() => {
-    previousDataset.current = {
-      count: images.length,
-      revision: datasetRevision,
-    };
-  }, [images.length, datasetRevision]);
-  const positioner = usePositioner(
-    { width: safeWidth, columnCount, columnGutter: 8 },
-    [scanId, columnCount, selectedFolder, datasetRevision],
-  );
-
-  useEffect(() => {
-    onPositionerReady?.(positioner, columnCount);
-  }, [positioner, columnCount, onPositionerReady]);
-
-  useLayoutEffect(() => {
-    const measuredCount = positioner.size();
-    let changed = false;
-    if (width > 0 && measuredCount < images.length) {
-      for (let i = measuredCount; i < images.length; i++) {
-        const img = images[i] as WImage | undefined;
-        if (img?.width && img.height && positioner.get(i) === undefined) {
-          const displayHeight =
-            positioner.columnWidth * (img.height / img.width);
-          positioner.set(i, displayHeight);
-          changed = true;
-        }
-      }
+  const columns = getColumnCount(width, breakpoints);
+  const previous = useRef<{
+    layout: Positioner;
+    folder: string | null;
+    scan: number;
+    height: number;
+    anchor: GalleryAnchor | null;
+    top: number;
+    maxTop: number;
+    images: ImageCellData[];
+  } | null>(null);
+  // Masonic's usePositioner copies old pixel heights when width changes.
+  // Recompute from aspect ratios, including off-screen tiles. Append-only
+  // batches are filled in the layout effect without rebuilding the index.
+  const positioner = useMemo(() => {
+    const old = previous.current;
+    if (
+      old &&
+      old.scan === scanId &&
+      old.folder === selectedFolder &&
+      old.layout.columnWidth ===
+        Math.max(1, Math.floor((width - 8 * (columns - 1)) / columns)) &&
+      old.layout.columnCount === columns &&
+      images.length >= old.images.length &&
+      (images === old.images ||
+        old.images.every((img, i) => img.source === images[i]?.source))
+    ) {
+      return old.layout;
     }
-    if (changed) forceMeasurementRender((revision) => revision + 1);
-  }, [images, positioner, width]);
+    const layout = galleryLayout(width, columns);
+    if (width > 0) appendLayout(layout, images);
+    return layout;
+  }, [width, columns, images, scanId, selectedFolder]);
+  const [, redraw] = useState(0);
 
+  useLayoutEffect(() => {
+    const pane = scrollContainerRef.current;
+    if (!pane || !width || !height) return;
+    if (positioner.size() < images.length) {
+      appendLayout(positioner, images);
+      redraw((n) => n + 1);
+      return;
+    }
+    const old = previous.current;
+    const maxTop = Math.max(0, pane.scrollHeight - pane.clientHeight);
+    const moved = old && (old.layout !== positioner || old.height !== height);
+    const reset =
+      old &&
+      (old.folder !== selectedFolder || (old.scan !== scanId && !isRelayout));
+    let anchor = old?.anchor ?? null;
+    let top = pane.scrollTop;
+    if (reset) {
+      top = 0;
+      anchor = null;
+    } else if (moved && anchor) {
+      const index = resolveAnchor(anchor, images);
+      top = anchorTop(positioner, anchor, index, height, maxTop);
+      const source = images[index]?.source;
+      anchor = source === anchor.source ? { ...anchor, index } : null;
+    } else if (!old || Math.abs(top - old.top) > 1 || images !== old.images) {
+      anchor = null;
+    }
+    if (top !== pane.scrollTop) pane.scrollTop = top;
+    top = pane.scrollTop;
+    if (scrollTop !== top) setScrollTop(top);
+    anchor ??= anchorAt(positioner, images, top, height, maxTop);
+    const current = {
+      layout: positioner,
+      scan: scanId,
+      folder: selectedFolder,
+      height,
+      anchor,
+      top,
+      maxTop,
+      images,
+    };
+    previous.current = current;
+    onPositionChange?.((anchor?.index ?? 0) + 1);
+    if (!jumpRef) return;
+    jumpRef.current = (index) => {
+      const image = images[index];
+      if (!image) return;
+      const target = { index, source: image.source, ratio: 0.5 };
+      pane.scrollTop = anchorTop(positioner, target, index, height, maxTop);
+      current.top = pane.scrollTop;
+      current.anchor = target;
+      setScrollTop(current.top);
+      onPositionChange?.(index + 1);
+    };
+    return () => {
+      jumpRef.current = null;
+    };
+  });
   const resizeObserver = useResizeObserver(positioner);
 
   const grid = useMasonry({
@@ -351,6 +414,7 @@ export default function WaterfallGrid({
     isScrolling,
     height,
     overscanBy: 5,
+    style: { overflowAnchor: "none" },
     render: ImageCell,
     containerRef,
   });

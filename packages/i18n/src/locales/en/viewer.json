@@ -1,4 +1,6 @@
 {
+  "downloadOriginal": "Download original",
+  "dragFailed": "Couldn’t drag the original files.",
   "deleteConfirm": "Move this image to trash?",
   "deleteSuccess": "Image moved to trash",
   "info": "Image Info",

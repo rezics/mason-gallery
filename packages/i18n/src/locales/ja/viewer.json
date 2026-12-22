@@ -1,4 +1,6 @@
 {
+  "downloadOriginal": "元の画像をダウンロード",
+  "dragFailed": "元の画像をドラッグできませんでした",
   "deleteConfirm": "この画像をゴミ箱に移動しますか？",
   "deleteSuccess": "画像をゴミ箱に移動しました",
   "info": "画像情報",

@@ -1,6 +1,6 @@
 [package]
 name = "mason-gallery"
-version = "2.4.0"
+version = "2.4.1"
 description = "A desktop image viewer with masonry layout"
 authors = ["MasonGallery"]
 edition = "2021"
@@ -40,6 +40,7 @@ rusqlite = { version = "0.40", features = ["backup", "bundled"] }
 rusqlite_migration = "2.6"
 dashmap = "6"
 tempfile = "3"
+drag = "~2.1"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_UI_Shell"] }
