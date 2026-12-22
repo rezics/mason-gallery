@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Embed Mason Gallery</title>
+<style>
+body{margin:0 auto;padding:clamp(1rem,5vw,4rem);max-width:1100px;font:16px/1.6 system-ui;color:#282524;background:#faf9f7}
+h1{line-height:1.12;letter-spacing:-.04em;font-size:clamp(2rem,5vw,3.8rem);margin:12px 0}
+h2{font-size:16px;font-weight:600}
+a{color:#584d46}button{border-radius:10px;padding:11px 17px;font:inherit;cursor:pointer;border:1px solid #c8c0b9;background:white}
+button:first-child{background:#302b28;color:white;border-color:#302b28}
+section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:24px}
+.frame,mason-gallery{display:block;height:360px;overflow:hidden;border:1px solid #d7d0c9;border-radius:14px}
+nav{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:24px 0}
+output{color:#655952}
+</style></head>
+<body>
+<a href="/app/">Mason Gallery</a>
+<h1>Embed a gallery</h1>
+<p>Open an image, choose a file or scroll the two galleries independently. Each frame has its own theme and keyboard controls.</p>
+<nav><button id="viewer">Open viewer</button><button id="picker">Pick an image</button><output aria-live="polite" id="result"></output></nav>
+<section><div><h2>JavaScript</h2><div class="frame" id="gallery"></div></div><div><h2>Web Component</h2><mason-gallery manifest="./gallery.json" theme="dark"></mason-gallery></div></section>
+<p><a href="./gallery.json">View the manifest</a> · <a href="https://github.com/rezics/mason-gallery/blob/main/docs/web.md">Integration guide</a></p>
+<script type="module">
+import {mountGallery,openViewer,pickImage} from "/mason-gallery.js";
+const manifest="./gallery.json";
+const result=document.getElementById("result");
+mountGallery(document.getElementById("gallery"),{manifest,theme:"light",onEvent:({type,id})=>{if(type==="change")result.textContent="Viewing "+id}});
+document.getElementById("viewer").onclick=()=>openViewer({manifest,start:"banner"});
+document.getElementById("picker").onclick=async()=>{result.textContent=(await pickImage({manifest}))??"Cancelled"};
+</script></body></html>

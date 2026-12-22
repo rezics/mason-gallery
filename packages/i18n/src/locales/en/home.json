@@ -1,4 +1,6 @@
 {
+  "sourceUnavailable": "Gallery unavailable",
+  "retrySource": "Try again",
   "dropZoneTitle": "Drop folders here",
   "dropZoneHint": "or click to select folders",
   "selectFolder": "Select Folder",

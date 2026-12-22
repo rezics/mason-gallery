@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "items": [
+    {"id":"banner","path":"Brand/Banner.png","src":"/logo/og-image.png","width":1200,"height":630},
+    {"id":"mark","path":"Brand/Mark.svg","src":"/logo/logo.svg","width":512,"height":512},
+    {"id":"type","path":"Brand/Banner.svg","src":"/logo/banner.svg","width":1200,"height":630}
+  ]
+}

@@ -20,7 +20,7 @@ export default defineConfig({
       filter: (page) => {
         const pathname = new URL(page).pathname;
         return (
-          !pathname.startsWith("/app/") &&
+          !pathname.startsWith("/app/") && !pathname.startsWith("/embed/") &&
           pathname !== "/" &&
           pathname !== "/about/"
         );

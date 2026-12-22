@@ -73,6 +73,7 @@ tasks:
             - bun test scripts
             - task: core:test
             - task: web:test
+            - bun test packages/cli/tests
 
     ci:
         desc: Run the checks enforced by continuous integration.

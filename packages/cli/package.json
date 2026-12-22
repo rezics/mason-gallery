@@ -1,7 +1,14 @@
 {
   "name": "mason-gallery",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "exports": {
+    "./embed": "./dist/web/mason-gallery.js",
+    "./react": "./dist/web/mason-react.js"
+  },
   "bin": {
     "mason-gallery": "./dist/index.js"
   },
@@ -9,6 +16,7 @@
     "dist/"
   ],
   "dependencies": {
+    "sharp": "^0.35.4",
     "sirv": "^3.0.1"
   },
   "devDependencies": {

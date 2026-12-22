@@ -6,6 +6,12 @@ Masonry layout Image Viewer — desktop, web, and CLI.
 
 [繁体中文](./doc/readme/zh-Hant.md)
 
+## Web service and embedding
+
+[Try the integration demo](https://mason-gallery.rezics.com/integration/) or read the [deployment and API guide](docs/web.md).
+Run `mason-gallery --root ./photos --port 8080` to serve a read-only gallery locally.
+The same viewer supports direct links, JavaScript, React, custom elements and an iframe protocol.
+
 ## Controls
 
 Open **Preferences → Controls & shortcuts** to customize keyboard, mouse, and wheel
@@ -129,8 +135,8 @@ git pull --ff-only origin main
 task check
 task test
 
-git tag v2.5.0
-git push origin v2.5.0
+git tag v2.6.0
+git push origin v2.6.0
 ```
 
 The tag starts **Release Desktop** and deploys the production Web Worker.

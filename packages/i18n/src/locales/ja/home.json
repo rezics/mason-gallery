@@ -1,4 +1,6 @@
 {
+  "sourceUnavailable": "ギャラリーを読み込めません",
+  "retrySource": "再試行",
   "dropZoneTitle": "ここにフォルダーをドロップ",
   "dropZoneHint": "またはクリックしてフォルダーを選択",
   "selectFolder": "フォルダーを選択",

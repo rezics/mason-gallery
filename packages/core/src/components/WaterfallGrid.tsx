@@ -41,6 +41,7 @@ import { useViewerStore } from "@/stores/viewerStore";
 import type { WImage } from "@/types";
 
 const GridSelectionContext = createContext<{
+  pick?: (source: string) => void;
   onActivate: (index: number, shiftKey: boolean) => void;
 } | null>(null);
 
@@ -195,6 +196,10 @@ function ImageCell({
             : "border-0",
         )}
         onClick={(event) => {
+          if (selection?.pick) {
+            selection.pick(entry.source);
+            return;
+          }
           if (selectMode) {
             selection?.onActivate(index, event.shiftKey);
             return;
@@ -237,6 +242,13 @@ function ImageCell({
               : undefined
           }
           srcSet={srcSet}
+          onError={(event) => {
+            const img = event.currentTarget;
+            if (!firstThumb || img.dataset.failed === firstThumb.source) return;
+            img.dataset.failed = firstThumb.source;
+            img.removeAttribute("srcset");
+            img.src = platform.getImageUrl(entry.source);
+          }}
           sizes={sizes}
           alt={entry.relativePath.split("/").pop() ?? entry.relativePath}
           loading="lazy"
@@ -288,6 +300,7 @@ function ImageCell({
 }
 
 interface WaterfallGridProps {
+  pick?: (source: string) => void;
   scrollContainerRef: RefObject<HTMLElement | null>;
   images: ImageCellData[];
   onPositionChange?: (index: number) => void;
@@ -295,6 +308,7 @@ interface WaterfallGridProps {
 }
 
 export default function WaterfallGrid({
+  pick,
   scrollContainerRef,
   images,
   onPositionChange,
@@ -453,7 +467,7 @@ export default function WaterfallGrid({
   if (images.length === 0 || width === 0) return null;
 
   return (
-    <GridSelectionContext.Provider value={{ onActivate }}>
+    <GridSelectionContext.Provider value={{ onActivate, pick }}>
       {grid}
     </GridSelectionContext.Provider>
   );

@@ -4,7 +4,7 @@ tasks:
     build:
         desc: Bundle the npm CLI and copy the web build into its distribution.
         cmds:
-            - bun build src/index.ts --outdir dist --target node
+            - bun build src/index.ts --outdir dist --target node --external sharp
             - >-
                 node -e "require('node:fs').cpSync('../web/dist', 'dist/web', { recursive: true })"
 

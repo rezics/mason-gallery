@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## [2.6.0] - 2026-12-23
+
+### added
+- Deploy a read-only gallery from a local folder with `mason-gallery --root ./photos --port 8080` on Node.js 22.12 or newer. Includes a paginated JSON API, bounded thumbnail cache and streamed originals.
+- Embed an isolated gallery, launch a viewer or pick an image by ID using JavaScript, React, a Web Component or the v1 iframe protocol.
+- Try the [two-instance demo](https://mason-gallery.rezics.com/integration/) and follow the [integration guide](https://github.com/rezics/mason-gallery/blob/v2.6.0/docs/web.md).
+
 ## [2.5.0] - 2026-12-23
 
 ### added

@@ -1,4 +1,6 @@
 {
+  "sourceUnavailable": "無法載入圖庫",
+  "retrySource": "重試",
   "dropZoneTitle": "將資料夾拖放到此處",
   "dropZoneHint": "或點擊選擇資料夾",
   "selectFolder": "選擇資料夾",

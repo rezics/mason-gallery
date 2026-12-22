@@ -1,4 +1,6 @@
 {
+  "sourceUnavailable": "无法加载图库",
+  "retrySource": "重试",
   "dropZoneTitle": "将文件夹拖放到此处",
   "dropZoneHint": "或点击选择文件夹",
   "selectFolder": "选择文件夹",
