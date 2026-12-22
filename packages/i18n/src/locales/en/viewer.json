@@ -1,4 +1,6 @@
 {
+  "fullscreen": "Toggle fullscreen",
+  "rotate": "Rotate clockwise",
   "downloadOriginal": "Download original",
   "dragFailed": "Couldn’t drag the original files.",
   "deleteConfirm": "Move this image to trash?",

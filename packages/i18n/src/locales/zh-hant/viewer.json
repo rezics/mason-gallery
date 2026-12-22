@@ -1,4 +1,6 @@
 {
+  "fullscreen": "切換全螢幕",
+  "rotate": "順時針旋轉",
   "downloadOriginal": "下載原圖",
   "dragFailed": "無法拖出原圖",
   "deleteConfirm": "要將此圖片移至垃圾桶嗎？",

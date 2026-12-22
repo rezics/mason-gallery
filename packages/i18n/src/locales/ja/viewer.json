@@ -1,4 +1,6 @@
 {
+  "fullscreen": "全画面表示を切り替え",
+  "rotate": "右に回転",
   "downloadOriginal": "元の画像をダウンロード",
   "dragFailed": "元の画像をドラッグできませんでした",
   "deleteConfirm": "この画像をゴミ箱に移動しますか？",

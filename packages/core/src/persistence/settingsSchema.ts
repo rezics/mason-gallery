@@ -3,7 +3,7 @@ import { defaultInputSettings, inputSettingsSchema } from "@/input/bindings";
 import type { ColumnBreakpoints } from "@/types";
 import type { Settings } from "@/types/platform";
 
-export const SETTINGS_SCHEMA_VERSION = 5 as const;
+export const SETTINGS_SCHEMA_VERSION = 6 as const;
 export const SETTINGS_SCHEMA_V1_VERSION = 1 as const;
 export const SETTINGS_SCHEMA_V2_VERSION = 2 as const;
 export const SETTINGS_SCHEMA_V3_VERSION = 3 as const;
@@ -120,8 +120,39 @@ const settingsV4Schema = settingsV3Schema
   .extend({ inputBindings: inputSettingsSchema })
   .strict();
 
-export const settingsSchema: z.ZodType<Settings> = settingsV4Schema.extend({
+const settingsV5Schema = settingsV4Schema.extend({
   slideshowIntervalSeconds: slideshowIntervalSecondsSchema,
+});
+
+const gallerySchema = z
+  .object({
+    mode: z.enum(["classic", "minimal", "organize"]),
+    controls: z.enum(["auto", "always", "hidden"]),
+    fullscreenOnOpen: z.boolean(),
+    recursive: z.boolean(),
+    rememberPosition: z.boolean(),
+  })
+  .strict();
+const galleryDefaults = gallerySchema.parse({
+  mode: "classic",
+  controls: "auto",
+  fullscreenOnOpen: false,
+  recursive: true,
+  rememberPosition: false,
+});
+export const settingsSchema: z.ZodType<Settings> = settingsV5Schema.extend({
+  gallery: gallerySchema,
+  positions: z
+    .array(
+      z
+        .object({
+          root: z.string(),
+          source: z.string(),
+          folder: z.string().nullable(),
+        })
+        .strict(),
+    )
+    .max(32),
 });
 
 export const settingsEnvelopeSchema = z
@@ -134,6 +165,8 @@ export const settingsEnvelopeSchema = z
 export type SettingsEnvelope = z.infer<typeof settingsEnvelopeSchema>;
 
 const DEFAULT_SETTINGS: Settings = settingsSchema.parse({
+  gallery: galleryDefaults,
+  positions: [],
   formats: [".webp", ".jxl", ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".jfif"],
   sortMethod: "name-asc",
   pageSize: 50,
@@ -203,9 +236,17 @@ function migrateV3Settings(settings: unknown): Settings {
 }
 
 function migrateV4Settings(settings: unknown): Settings {
-  return settingsSchema.parse({
+  return migrateV5Settings({
     ...settingsV4Schema.parse(settings),
     slideshowIntervalSeconds: DEFAULT_SLIDESHOW_INTERVAL_SECONDS,
+  });
+}
+
+function migrateV5Settings(value: unknown): Settings {
+  return settingsSchema.parse({
+    ...settingsV5Schema.parse(value),
+    gallery: galleryDefaults,
+    positions: [],
   });
 }
 
@@ -219,6 +260,7 @@ function migrateV4Settings(settings: unknown): Settings {
  * add-and-open.
  * Version 4 adds input bindings while preserving the current viewer preset.
  * Version 5 adds the slideshow interval.
+ * Version 6 adds gallery preferences and optional, bounded reading history.
  */
 export function migrateSettingsEnvelope(value: unknown): SettingsEnvelope {
   const header = z
@@ -248,6 +290,8 @@ export function migrateSettingsEnvelope(value: unknown): SettingsEnvelope {
     return createSettingsEnvelope(migrateV4Settings(header.data.settings));
   }
 
+  if (header.data.version === 5)
+    return createSettingsEnvelope(migrateV5Settings(header.data.settings));
   if (header.data.version !== SETTINGS_SCHEMA_VERSION) {
     throw new Error(
       `Unsupported settings schema version: ${header.data.version}`,

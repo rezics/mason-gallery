@@ -4,9 +4,11 @@ import {
   Download,
   FolderOpen,
   Info,
+  Maximize,
   Pause,
   Play,
   RotateCcw,
+  RotateCw,
   Trash2,
   X,
   ZoomIn,
@@ -27,6 +29,10 @@ import Lightbox, {
   type ZoomRef,
 } from "yet-another-react-lightbox";
 import Counter from "yet-another-react-lightbox/plugins/counter";
+import { useGallerySequence } from "@/hooks/useGallerySequence";
+import { enterViewerFullscreen, leaveViewerFullscreen } from "@/lib/fullscreen";
+import { computeBatchFolderCounts } from "@/lib/scanActions";
+import { useAppStore } from "@/stores/appStore";
 import "yet-another-react-lightbox/plugins/counter.css";
 import Slideshow from "yet-another-react-lightbox/plugins/slideshow";
 import Zoom from "yet-another-react-lightbox/plugins/zoom";
@@ -80,10 +86,30 @@ function ViewerButton({
 }
 
 export default function ImageViewer() {
+  const open = useViewerStore((s) => s.isViewerOpen);
+  return open ? <OpenViewer /> : null;
+}
+
+function OpenViewer() {
   const platform = usePlatform();
   const t = useI18n();
-  const images = useViewerStore((s) => s.images);
-  const currentIndex = useViewerStore((s) => s.currentIndex);
+  const sequence = useGallerySequence();
+  const images = useMemo(
+    () => sequence.filter((image) => !image.locked),
+    [sequence],
+  );
+  const globalIndex = useViewerStore((s) => s.currentIndex);
+  const currentIndex = useMemo(
+    () =>
+      Math.max(
+        0,
+        images.findIndex((image) => image.globalIndex === globalIndex),
+      ),
+    [images, globalIndex],
+  );
+  const controls = useSettingsStore((s) => s.gallery.controls);
+  const [idle, setIdle] = useState(false);
+  const [rotation, setRotation] = useState({ source: "", angle: 0 });
   const isViewerOpen = useViewerStore((s) => s.isViewerOpen);
   const closeViewer = useViewerStore((s) => s.closeViewer);
   const setCurrentIndex = useViewerStore((s) => s.setCurrentIndex);
@@ -101,13 +127,6 @@ export default function ImageViewer() {
   const [zoomed, setZoomed] = useState(false);
   const canPlaySlideshow = currentIndex < images.length - 1;
   useInputSuspension(confirmOpen || infoOpen);
-  useEffect(() => {
-    if (!isViewerOpen) {
-      setConfirmOpen(false);
-      setInfoOpen(false);
-      setZoomed(false);
-    }
-  }, [isViewerOpen]);
 
   useEffect(() => {
     if (!isViewerOpen) return;
@@ -128,11 +147,57 @@ export default function ImageViewer() {
     if (!canPlaySlideshow) slideshowRef.current?.pause();
   }, [canPlaySlideshow]);
 
+  useEffect(() => {
+    if (!isViewerOpen || controls === "always") {
+      setIdle(false);
+      return;
+    }
+    let timer: number;
+    const wake = () => {
+      setIdle(false);
+      clearTimeout(timer);
+      timer = window.setTimeout(() => setIdle(true), 2200);
+    };
+    if (controls === "hidden") setIdle(true);
+    else wake();
+    const events =
+      controls === "hidden"
+        ? ["pointerdown", "keydown"]
+        : ["pointermove", "pointerdown", "keydown", "wheel"];
+    for (const event of events) window.addEventListener(event, wake, true);
+    return () => {
+      clearTimeout(timer);
+      for (const event of events) window.removeEventListener(event, wake, true);
+    };
+  }, [isViewerOpen, controls]);
+  useEffect(() => {
+    if (!isViewerOpen) return;
+    return () => {
+      if (!useViewerStore.getState().isViewerOpen)
+        void leaveViewerFullscreen(platform.fullscreen).catch(() => {});
+    };
+  }, [isViewerOpen, platform]);
   const currentImage = images[currentIndex];
+  const angle = currentImage?.source === rotation.source ? rotation.angle : 0;
+  function toggleFullscreen() {
+    const screen = platform.fullscreen;
+    if (!screen) return;
+    const toggle = (active: boolean) => {
+      if (active) void screen.set(false).catch(() => {});
+      else enterViewerFullscreen(screen);
+    };
+    const active = screen.active();
+    if (typeof active === "boolean") toggle(active);
+    else void active.then(toggle);
+  }
   const canDelete =
-    platform.capabilities.canDeleteFiles && !!platform.deleteFile;
+    !!currentImage?.selectableFile &&
+    platform.capabilities.canDeleteFiles &&
+    !!platform.deleteFile;
   const canReveal =
-    platform.capabilities.canRevealFile && !!platform.revealFile;
+    !!currentImage?.selectableFile &&
+    platform.capabilities.canRevealFile &&
+    !!platform.revealFile;
 
   const slides = useMemo(
     () =>
@@ -155,7 +220,26 @@ export default function ImageViewer() {
       if (img.selectableFile) {
         applySuccessfulDeleteToSelection([img.selectableFile.entryKey]);
       }
-      removeImage(currentIndex);
+      const remaining = useViewerStore.getState().images;
+      const removedIndex = remaining.findIndex(
+        (item) => item.source === img.source,
+      );
+      if (removedIndex < 0) return;
+      removeImage(removedIndex);
+      const next = images[currentIndex + 1] ?? images[currentIndex - 1];
+      const after = useViewerStore.getState().images;
+      if (next)
+        setCurrentIndex(
+          Math.max(
+            0,
+            after.findIndex((item) => item.source === next.source),
+          ),
+        );
+      const folderImageCounts = computeBatchFolderCounts(after);
+      useAppStore.setState({
+        folderImageCounts,
+        directoryTree: Object.keys(folderImageCounts),
+      });
       if (showDeleteToast) {
         toast.add({ title: t("viewer:deleteSuccess"), type: "success" });
       }
@@ -171,6 +255,7 @@ export default function ImageViewer() {
     images,
     currentIndex,
     removeImage,
+    setCurrentIndex,
     closeViewer,
     showDeleteToast,
     t,
@@ -229,9 +314,31 @@ export default function ImageViewer() {
       );
   };
 
-  if (!isViewerOpen) return null;
+  if (!isViewerOpen || !currentImage) return null;
 
-  const toolbarButtons: (string | ReactNode)[] = ["slideshow"];
+  const toolbarButtons: (string | ReactNode)[] = ["slideshow", "zoom"];
+  if (platform.fullscreen)
+    toolbarButtons.push(
+      <ViewerButton
+        key="fullscreen"
+        title={t("viewer:fullscreen")}
+        onClick={toggleFullscreen}
+      >
+        <Maximize />
+      </ViewerButton>,
+    );
+  toolbarButtons.push(
+    <ViewerButton
+      key="rotate"
+      title={t("viewer:rotate")}
+      onClick={() => {
+        zoomRef.current?.changeZoom(1);
+        setRotation({ source: currentImage.source, angle: (angle + 90) % 360 });
+      }}
+    >
+      <RotateCw />
+    </ViewerButton>,
+  );
 
   if (currentImage) {
     toolbarButtons.push(
@@ -303,12 +410,17 @@ export default function ImageViewer() {
         }}
       >
         <Lightbox
+          className={`mason-viewer rotate-image-${angle} ${idle && !confirmOpen && !infoOpen ? "controls-idle" : ""}`}
           open={isViewerOpen}
+          carousel={{ preload: 1, finite: true }}
           close={closeViewer}
           slides={slides}
           index={currentIndex}
           on={{
-            view: ({ index }) => setCurrentIndex(index),
+            view: ({ index }) => {
+              const image = images[index];
+              if (image) setCurrentIndex(image.globalIndex);
+            },
             zoom: ({ zoom }) => setZoomed(zoom > 1),
           }}
           plugins={[Counter, Zoom, Slideshow, ViewerInputPlugin]}
@@ -387,7 +499,7 @@ export default function ImageViewer() {
           onClose={() => setInfoOpen(false)}
         >
           <p className="break-all">
-            {t("viewer:fileName")}: {getFileName(currentImage.source)}
+            {t("viewer:fileName")}: {getFileName(currentImage.relativePath)}
           </p>
           {currentImage.width && currentImage.height && (
             <p>
@@ -396,7 +508,10 @@ export default function ImageViewer() {
             </p>
           )}
           <p className="break-all text-muted-foreground">
-            {t("viewer:filePath")}: {currentImage.source}
+            {t("viewer:filePath")}:{" "}
+            {currentImage.selectableFile?.locator ??
+              currentImage.galleryPath ??
+              currentImage.relativePath}
           </p>
         </Dialog>
       )}
@@ -413,7 +528,9 @@ export default function ImageViewer() {
           executeDelete();
         }}
       >
-        <p className="break-all">{getFileName(currentImage?.source ?? "")}</p>
+        <p className="break-all">
+          {getFileName(currentImage?.relativePath ?? "")}
+        </p>
       </ConfirmDialog>
     </>
   );

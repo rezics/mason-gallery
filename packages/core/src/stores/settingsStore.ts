@@ -29,6 +29,8 @@ interface SettingsState extends Settings {
   thumbnailSizes: number[];
   _hydrated: boolean;
 
+  setGallery: (preferences: Partial<Settings["gallery"]>) => void;
+  rememberImage: (item: Settings["positions"][number]) => void;
   setFormats: (formats: string[]) => void;
   setSortMethod: (method: SortMethod) => void;
   setPageSize: (size: number) => void;
@@ -78,6 +80,8 @@ function sameGallerySource(
 
 function toPersistedSettings(state: SettingsState): Settings {
   return settingsSchema.parse({
+    gallery: state.gallery,
+    positions: state.positions,
     formats: state.formats,
     sortMethod: state.sortMethod,
     pageSize: state.pageSize,
@@ -174,6 +178,20 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   },
   setBreakpoints: (breakpoints) => {
     set({ breakpoints });
+    persist(get());
+  },
+  setGallery: (preferences) => {
+    const gallery = { ...get().gallery, ...preferences };
+    set({ gallery, ...(!gallery.rememberPosition ? { positions: [] } : {}) });
+    persist(get());
+  },
+  rememberImage: (item) => {
+    if (!get().gallery.rememberPosition) return;
+    const positions = [
+      item,
+      ...get().positions.filter((p) => p.root !== item.root),
+    ].slice(0, 32);
+    set({ positions });
     persist(get());
   },
   setShowGridPosition: (showGridPosition) => {

@@ -34,8 +34,8 @@ describe("settings schema", () => {
     const settings = createDefaultSettings();
     const envelope = createSettingsEnvelope(settings);
 
-    expect(envelope.version).toBe(5);
-    expect(SETTINGS_SCHEMA_VERSION).toBe(5);
+    expect(envelope.version).toBe(6);
+    expect(SETTINGS_SCHEMA_VERSION).toBe(6);
     expect(settings.slideshowIntervalSeconds).toBe(5);
     expect(settings.autoCheckUpdates).toBe(true);
     expect(settings.externalDropBehavior).toBe("add-and-open");
@@ -44,8 +44,8 @@ describe("settings schema", () => {
 
   test("rejects unsupported and unversioned persisted documents", () => {
     expect(() => migrateSettingsEnvelope({ settings: {} })).toThrow();
-    expect(() => migrateSettingsEnvelope({ version: 6, settings: {} })).toThrow(
-      "Unsupported settings schema version: 6",
+    expect(() => migrateSettingsEnvelope({ version: 7, settings: {} })).toThrow(
+      "Unsupported settings schema version: 7",
     );
   });
 
@@ -76,7 +76,7 @@ describe("settings schema", () => {
       settings: v1Settings,
     });
 
-    expect(migrated.version).toBe(5);
+    expect(migrated.version).toBe(6);
     expect(migrated.settings.autoCheckUpdates).toBe(true);
     expect(migrated.settings.externalDropBehavior).toBe("add-and-open");
     expect(migrated.settings.language).toBe("zh-hant");
@@ -97,7 +97,7 @@ describe("settings schema", () => {
       settings: v2Settings,
     });
 
-    expect(migrated.version).toBe(5);
+    expect(migrated.version).toBe(6);
     expect(SETTINGS_SCHEMA_V2_VERSION).toBe(2);
     expect(migrated.settings.autoCheckUpdates).toBe(false);
     expect(migrated.settings.externalDropBehavior).toBe("add-and-open");
@@ -117,7 +117,7 @@ describe("settings schema", () => {
       },
     });
 
-    expect(migrated.version).toBe(5);
+    expect(migrated.version).toBe(6);
     expect(migrated.settings.language).toBe(v1Settings.language);
     expect(migrated.settings.theme).toBe(v1Settings.theme);
     expect(
@@ -126,7 +126,7 @@ describe("settings schema", () => {
   });
 
   test("adds the slideshow interval to v4 without changing saved preferences", () => {
-    const { slideshowIntervalSeconds: _, ...settings } = createDefaultSettings();
+    const { slideshowIntervalSeconds: _, gallery, positions, ...settings } = createDefaultSettings();
     settings.theme = "dark";
     settings.inputBindings = {
       preset: "wheel-navigation",
@@ -134,9 +134,18 @@ describe("settings schema", () => {
     };
 
     expect(migrateSettingsEnvelope({ version: 4, settings })).toEqual({
-      version: 5,
-      settings: { ...settings, slideshowIntervalSeconds: 5 },
+      version: 6,
+      settings: { ...settings, gallery, positions, slideshowIntervalSeconds: 5 },
     });
+  });
+
+  test("migrates v5 to classic mode without collecting reading history",()=>{
+    const {gallery,positions,...settings}=createDefaultSettings();
+    const migrated=migrateSettingsEnvelope({version:5,settings});
+    expect(migrated.settings).toEqual({...settings,gallery,positions});
+    expect(gallery.mode).toBe("classic");
+    expect(gallery.rememberPosition).toBe(false);
+    expect(settingsSchema.safeParse({...migrated.settings,gallery:{...gallery,controls:"invalid"}}).success).toBe(false);
   });
 
   test("rejects the removed plaintext password mode", () => {

@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## [2.5.0] - 2026-12-23
+
+### added
+- Choose Classic (default), Minimal or Organize in Gallery preferences or quick controls. Organize shows file names and offers direct selection for ordinary desktop files.
+- Follow the current directory while viewing originals. Use fullscreen, rotate, zoom, slideshow and configurable fading controls. Enable optional position memory for the last 32 single-source galleries.
+- Browse mixed folder and archive drops, separate same-name roots and optionally limit a selected directory to its immediate files.
+
+### improved
+- Build the directory tree as batches arrive and probe desktop image sizes one page at a time. Refresh now respects the requested sort order.
+- Skip locked placeholders during playback and return to the last viewed image when closing. Existing settings migrate to version 6. Browsers can deny fullscreen and keep the viewer in the tab.
+
 ## [2.4.1] - 2026-12-23
 
 ### fixed

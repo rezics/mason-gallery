@@ -108,7 +108,7 @@ export function WebFolderRail() {
   if (!isSidebarOpen) return null;
 
   return (
-    <aside className="absolute inset-y-0 left-0 z-20 w-72 shrink-0 border-r border-border bg-background/95 p-4 shadow-xl backdrop-blur md:relative md:z-auto md:bg-background/80 md:shadow-none">
+    <aside className="absolute overflow-auto inset-y-0 left-0 z-20 w-72 shrink-0 border-r border-border bg-background/95 p-4 shadow-xl backdrop-blur md:relative md:z-auto md:bg-background/80 md:shadow-none">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-sm font-semibold text-foreground">
           {t("sidebar:folders")}

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import DropZone from "@/components/DropZone";
 import FolderSidebar from "@/components/FolderSidebar";
 import ImageViewer from "@/components/ImageViewer";
@@ -10,6 +10,10 @@ import SolidArchiveWarningDialog from "@/components/SolidArchiveWarningDialog";
 import { Progress } from "@/components/ui/progress";
 import WaterfallGrid from "@/components/WaterfallGrid";
 import { usePlatform } from "@/context/PlatformContext";
+import {
+  useGalleryReturn,
+  useGallerySequence,
+} from "@/hooks/useGallerySequence";
 import { useI18n } from "@/i18n";
 import { useActionInputs, useInputSuspension } from "@/input/useActionInputs";
 import {
@@ -34,7 +38,6 @@ export default function HomePage() {
   const thumbGenerated = useViewerStore((s) => s.thumbGenerated);
   const thumbTotal = useViewerStore((s) => s.thumbTotal);
   const showGridPosition = useSettingsStore((s) => s.showGridPosition);
-  const selectedFolder = useAppStore((s) => s.selectedFolder);
 
   const platform = usePlatform();
   const archivePasswordNeeded = useAppStore((s) => s.archivePasswordNeeded);
@@ -54,17 +57,11 @@ export default function HomePage() {
     password: string;
   } | null>(null);
 
-  const images = useMemo(() => {
-    if (!selectedFolder) {
-      return allImages.map((img, i) => ({ ...img, globalIndex: i }));
-    }
-    const prefix = `${selectedFolder}/`;
-    return allImages
-      .map((img, i) => ({ ...img, globalIndex: i }))
-      .filter((img) => img.relativePath.startsWith(prefix));
-  }, [allImages, selectedFolder]);
+  const images = useGallerySequence();
+  const minimal = useSettingsStore((s) => s.gallery.mode === "minimal");
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const jumpRef = useRef<((index: number) => void) | null>(null);
+  useGalleryReturn(images, jumpRef);
   const [currentIndex, setCurrentIndex] = useState(1);
   const [isJumpInputOpen, setIsJumpInputOpen] = useState(false);
   const [jumpValue, setJumpValue] = useState("");
@@ -253,7 +250,13 @@ export default function HomePage() {
         </div>
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-2 px-4 py-2">
+          <div
+            className={
+              minimal && !isScanning && !selectionMode && !isJumpInputOpen
+                ? "hidden"
+                : "flex flex-wrap items-center gap-2 px-4 py-2"
+            }
+          >
             {isScanning ? (
               <div className="flex items-center gap-3 text-sm text-muted-foreground">
                 <span>

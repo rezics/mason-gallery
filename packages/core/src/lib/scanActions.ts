@@ -9,6 +9,7 @@ import { useSettingsStore } from "@/stores/settingsStore";
 import { useViewerStore } from "@/stores/viewerStore";
 import type { ScanParams, WImage } from "@/types";
 import type { DroppedSource, LibraryEffect } from "@/types/platform";
+import { galleryPaths } from "./gallerySequence";
 
 let activeScanOperation = 0;
 
@@ -132,13 +133,14 @@ export async function requestArchiveUnlock(archivePath: string): Promise<void> {
 }
 
 export function computeBatchFolderCounts(
-  images: { relativePath: string }[],
+  images: { relativePath: string; galleryPath?: string }[],
 ): Record<string, number> {
-  const counts: Record<string, number> = {};
+  const counts: Record<string, number> = Object.create(null);
   for (const img of images) {
-    const lastSlash = img.relativePath.lastIndexOf("/");
+    const path = img.galleryPath ?? img.relativePath;
+    const lastSlash = path.lastIndexOf("/");
     if (lastSlash < 0) continue;
-    let dir = img.relativePath.substring(0, lastSlash);
+    let dir = path.substring(0, lastSlash);
     while (dir) {
       counts[dir] = (counts[dir] ?? 0) + 1;
       const parentSlash = dir.lastIndexOf("/");
@@ -177,12 +179,7 @@ export async function startScan(
     setThumbProgress,
   } = useViewerStore.getState();
   const appState = useAppStore.getState();
-  const {
-    setFolders,
-    resetDirectoryState,
-    setDirectoryTree,
-    updateFolderCounts,
-  } = appState;
+  const { setFolders, resetDirectoryState, updateFolderCounts } = appState;
   const { formats, sortMethod, pageSize, openGallerySidebarByDefault } =
     useSettingsStore.getState();
 
@@ -198,6 +195,11 @@ export async function startScan(
     });
   } else {
     resetDirectoryState();
+    const { positions, gallery } = useSettingsStore.getState();
+    if (gallery.rememberPosition && paths.length === 1) {
+      const saved = positions.find((p) => p.root === paths[0]);
+      if (saved?.folder) appState.setSelectedFolder(saved.folder);
+    }
   }
   setFolders(paths);
   if (!isRescan) {
@@ -219,23 +221,17 @@ export async function startScan(
   const platform = getPlatform();
   let latestTotal: number | undefined;
 
-  // Fetch directory tree in parallel with image scan
-  platform
-    .listDirectoryTree(paths)
-    .then((tree) => {
-      if (isActiveScan(operation)) setDirectoryTree(tree);
-    })
-    .catch((e) => console.error("Failed to list directory tree:", e));
-
+  const project = galleryPaths(paths);
   try {
     await platform.scanImages(
       params,
       (batch) => {
         if (!isActiveScan(operation)) return;
         if (batch.images.length > 0) {
-          appendImages(batch.images);
-          noteSeenSelectableFiles(batch.images);
-          const counts = computeBatchFolderCounts(batch.images);
+          const items = batch.images.map(project);
+          appendImages(items);
+          noteSeenSelectableFiles(items);
+          const counts = computeBatchFolderCounts(items);
           if (Object.keys(counts).length > 0) {
             updateFolderCounts(counts);
           }
@@ -243,6 +239,13 @@ export async function startScan(
       },
       () => {
         if (isActiveScan(operation)) {
+          const { selectedFolder, folderImageCounts, setSelectedFolder } =
+            useAppStore.getState();
+          if (
+            selectedFolder &&
+            !Object.hasOwn(folderImageCounts, selectedFolder)
+          )
+            setSelectedFolder(null);
           setScanning(false);
           if (shouldMarkLibrary) {
             markLibrarySourcesScanned(
@@ -300,9 +303,9 @@ export async function openSources(
     return;
   }
 
-  if (folders.length > 0) {
+  if (unique.length > 0) {
     await startScan(
-      folders.map((source) => source.locator),
+      unique.map((source) => source.locator),
       { libraryEffect: "none" },
     );
   }
@@ -320,8 +323,8 @@ export async function incrementalRefresh() {
   const viewerState = useViewerStore.getState();
   if (folders.length === 0 || viewerState.isScanning) return;
 
-  const { relayout, getCurrentPaths, mergeImages, setScanning } = viewerState;
-  const { setDirectoryTree } = useAppStore.getState();
+  const { relayout, setScanning } = viewerState;
+  const project = galleryPaths(folders);
   const { formats, sortMethod, pageSize } = useSettingsStore.getState();
   const operation = beginScanOperation();
 
@@ -332,7 +335,7 @@ export async function incrementalRefresh() {
   const startScanId = useViewerStore.getState().scanId;
 
   // Phase 2: Background incremental scan
-  const currentPaths = getCurrentPaths();
+
   const scannedImages: WImage[] = [];
 
   const params: ScanParams = {
@@ -345,20 +348,13 @@ export async function incrementalRefresh() {
 
   const platform = getPlatform();
 
-  // Refresh directory tree in parallel with the scan
-  platform
-    .listDirectoryTree(folders)
-    .then((tree) => {
-      if (isActiveScan(operation)) setDirectoryTree(tree);
-    })
-    .catch((e) => console.error("Failed to list directory tree:", e));
-
   try {
     setScanning(true);
     await platform.scanImages(
       params,
       (batch) => {
-        if (isActiveScan(operation)) scannedImages.push(...batch.images);
+        if (isActiveScan(operation))
+          scannedImages.push(...batch.images.map(project));
       },
       () => {
         // Stale scan guard: discard if scanId changed
@@ -369,30 +365,27 @@ export async function incrementalRefresh() {
           return;
         }
 
-        // Diff: compute added and removed
-        const scannedPaths = new Set(scannedImages.map((img) => img.source));
-        const added = scannedImages.filter(
-          (img) => !currentPaths.has(img.source),
-        );
-        const removedPaths = new Set<string>();
-        for (const path of currentPaths) {
-          if (!scannedPaths.has(path)) {
-            removedPaths.add(path);
-          }
-        }
-
-        // Only merge and re-layout if there are changes
-        if (added.length > 0 || removedPaths.size > 0) {
-          mergeImages(added, removedPaths);
-          relayout();
-        }
-
-        noteSeenSelectableFiles(useViewerStore.getState().images);
+        // Preserve the platform's sort order and the open original across
+        // refreshes, including sorts with no additions or removals.
+        const viewer = useViewerStore.getState();
+        const source = viewer.images[viewer.currentIndex]?.source;
+        const index = scannedImages.findIndex((img) => img.source === source);
+        useViewerStore.setState({
+          images: scannedImages,
+          currentIndex: Math.max(0, index),
+          isViewerOpen: viewer.isViewerOpen && index >= 0,
+          totalCount: scannedImages.length,
+        });
+        relayout();
+        noteSeenSelectableFiles(scannedImages);
 
         // Recalculate folder counts from the final image set
         const finalImages = useViewerStore.getState().images;
         const freshCounts = computeBatchFolderCounts(finalImages);
-        useAppStore.setState({ folderImageCounts: freshCounts });
+        useAppStore.setState({
+          folderImageCounts: freshCounts,
+          directoryTree: Object.keys(freshCounts),
+        });
 
         setScanning(false);
       },
@@ -420,7 +413,15 @@ export async function startArchiveScan(
     sourcesFromLocators([archivePath], "archive"),
     libraryEffect,
   );
-  useAppStore.setState({ archivePath, isSidebarOpen: false });
+  const { gallery, positions, openGallerySidebarByDefault } =
+    useSettingsStore.getState();
+  useAppStore.setState({
+    archivePath,
+    isSidebarOpen: openGallerySidebarByDefault,
+    selectedFolder: gallery.rememberPosition
+      ? (positions.find((p) => p.root === archivePath)?.folder ?? null)
+      : null,
+  });
 
   const platform = getPlatform();
   if (!platform.scanArchive) {
@@ -495,8 +496,9 @@ export async function executeArchiveScan(
     }
   }
 
+  if (!isActiveScan(operation)) return;
   resetAndScan();
-
+  useAppStore.setState({ directoryTree: [], folderImageCounts: {} });
   try {
     await platform.scanArchive(
       {
@@ -510,10 +512,20 @@ export async function executeArchiveScan(
         if (!isActiveScan(operation)) return;
         if (batch.images.length > 0) {
           appendImages(batch.images);
+          useAppStore
+            .getState()
+            .updateFolderCounts(computeBatchFolderCounts(batch.images));
         }
       },
       () => {
         if (isActiveScan(operation)) {
+          const { selectedFolder, folderImageCounts, setSelectedFolder } =
+            useAppStore.getState();
+          if (
+            selectedFolder &&
+            !Object.hasOwn(folderImageCounts, selectedFolder)
+          )
+            setSelectedFolder(null);
           setScanning(false);
           if (shouldMarkLibrary) {
             markLibrarySourcesScanned([archivePath], latestTotal);
@@ -568,6 +580,8 @@ export async function expandLockedArchive(
   const platform = getPlatform();
   if (!platform.scanArchive) return;
 
+  const operation = activeScanOperation;
+  const project = galleryPaths(useAppStore.getState().folders);
   const collected: WImage[] = [];
   try {
     await platform.scanArchive(
@@ -580,12 +594,19 @@ export async function expandLockedArchive(
       },
       (batch) => {
         if (batch.images.length > 0) {
-          collected.push(...batch.images);
+          collected.push(...batch.images.map(project));
         }
       },
       () => {
-        if (collected.length > 0) {
+        if (isActiveScan(operation) && collected.length > 0) {
           replaceLockedArchive(archivePath, collected);
+          const folderImageCounts = computeBatchFolderCounts(
+            useViewerStore.getState().images,
+          );
+          useAppStore.setState({
+            folderImageCounts,
+            directoryTree: Object.keys(folderImageCounts),
+          });
         }
       },
     );

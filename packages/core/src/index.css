@@ -149,3 +149,54 @@
     transition-duration: 0.01ms;
   }
 }
+.mason-viewer .yarl__toolbar {
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.mason-viewer
+  :is(
+    .yarl__toolbar,
+    .yarl__navigation_prev,
+    .yarl__navigation_next,
+    .yarl__counter
+  ) {
+  transition: opacity 160ms ease;
+}
+.mason-viewer.controls-idle:not(:has(button:focus-visible))
+  :is(
+    .yarl__toolbar,
+    .yarl__navigation_prev,
+    .yarl__navigation_next,
+    .yarl__counter
+  ) {
+  opacity: 0;
+  pointer-events: none;
+}
+.mason-viewer.controls-idle .yarl__container,
+.mason-viewer.controls-idle .yarl__slide * {
+  cursor: none;
+}
+.mason-viewer.rotate-image-90 .yarl__slide_current img {
+  rotate: 90deg;
+}
+.mason-viewer.rotate-image-180 .yarl__slide_current img {
+  rotate: 180deg;
+}
+.mason-viewer.rotate-image-270 .yarl__slide_current img {
+  rotate: 270deg;
+}
+.mason-viewer:is(.rotate-image-90, .rotate-image-270) .yarl__slide_current img {
+  max-width: 100dvh;
+  max-height: 100vw;
+  object-fit: contain;
+}
+@media (max-width: 680px) {
+  .mason-viewer .yarl__toolbar .yarl__button {
+    padding: 7px;
+  }
+  .mason-viewer .yarl__counter {
+    top: auto;
+    bottom: 0;
+  }
+}

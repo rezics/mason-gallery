@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { setPlatform } from "../src/context/PlatformContext";
-import { applyLibraryEffect, startScan } from "../src/lib/scanActions";
+import { applyLibraryEffect, openSources, startScan } from "../src/lib/scanActions";
 import { createDefaultSettings } from "../src/persistence/settingsSchema";
 import { useLibraryStore } from "../src/stores/libraryStore";
 import { useSettingsStore } from "../src/stores/settingsStore";
@@ -104,6 +104,12 @@ beforeEach(() => {
 });
 
 describe("library effects", () => {
+  test("mixed drops scan every folder and archive once",async()=>{
+    const {scans}=createPlatform();
+    const archive={kind:"archive" as const,locator:"D:/A.cbz",label:"A"};
+    await openSources([archive,{kind:"folder",locator:"D:/pics",label:"pics"},archive],{libraryEffect:"none"});
+    expect(scans).toEqual([["D:/A.cbz","D:/pics"]]);
+  });
   test("ensure creates library and recent records", async () => {
     createPlatform();
     await applyLibraryEffect(

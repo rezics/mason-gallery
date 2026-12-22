@@ -51,6 +51,11 @@ export const SETTING_DEFINITIONS: SettingDefinition[] = [
     undefined,
     "canDragDropFolders",
   ),
+  field("gallery", "galleryMode", "settings:galleryMode"),
+  field("gallery", "viewerControls", "settings:viewerControls"),
+  field("gallery", "fullscreenOnOpen", "settings:fullscreenOnOpen"),
+  field("gallery", "recursive", "settings:recursive"),
+  field("gallery", "rememberPosition", "settings:rememberPosition"),
   field("gallery", "sortMethod", "settings:sortMethod"),
   field("gallery", "pageSize", "settings:pageSize"),
   field(

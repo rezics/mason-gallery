@@ -113,6 +113,9 @@ pub async fn scan_directory(app: AppHandle, params: ScanParams) -> Result<(), St
     let mut folder_source_ids: std::collections::HashMap<String, i64> =
         std::collections::HashMap::new();
     for dir_path in &params.paths {
+        if !Path::new(dir_path).is_dir() {
+            continue;
+        }
         match source_svc.open_or_create_folder(dir_path, None) {
             Ok(rec) => {
                 folder_source_ids.insert(dir_path.clone(), rec.id);
@@ -121,6 +124,7 @@ pub async fn scan_directory(app: AppHandle, params: ScanParams) -> Result<(), St
         }
     }
 
+    let mut seen = std::collections::HashSet::new();
     // Collect all matching files
     let mut entries: Vec<FileEntry> = Vec::new();
 
@@ -131,7 +135,7 @@ pub async fn scan_directory(app: AppHandle, params: ScanParams) -> Result<(), St
         }
 
         for entry in WalkDir::new(root).follow_links(true).into_iter().flatten() {
-            if !entry.file_type().is_file() {
+            if !entry.file_type().is_file() || !seen.insert(entry.path().to_path_buf()) {
                 continue;
             }
 
@@ -193,43 +197,65 @@ pub async fn scan_directory(app: AppHandle, params: ScanParams) -> Result<(), St
     tracker.emit_info(&app);
     tracker.emit_thumb(&app);
 
-    // Loose-file dimensions in parallel (archives are handled sequentially
-    // below). For large folders this can take seconds-to-minutes — stream
-    // info progress out of the rayon block so the indicator advances live.
-    let loose_tracker = tracker.clone();
-    let loose_progress_app = app.clone();
-    let loose_dims: std::collections::HashMap<String, (Option<u32>, Option<u32>)> = entries
-        .par_iter()
-        .filter(|e| !e.is_archive)
-        .map(|e| {
-            let result = (e.path.clone(), get_image_dimensions(Path::new(&e.path)));
-            let n = loose_tracker.info_loaded.fetch_add(1, Ordering::Relaxed) + 1;
-            if n.is_multiple_of(16) || n == loose_count {
-                loose_tracker.emit_info(&loose_progress_app);
-            }
-            result
-        })
-        .collect();
-
+    // Probe just one page at a time so the first screen can be displayed
+    // while the remaining loose files are still being measured.
     let mut pending: Vec<WImage> = Vec::with_capacity(params.page_size);
     let mut total_emitted: usize = 0;
-
-    for entry in &entries {
-        if entry.is_archive {
-            // expand_archive_into_scan streams entries through the on_batch
-            // closure as workers finish them, and updates the tracker
-            // (info_total/thumb_total bumped on listing, info_loaded/
-            // thumb_generated bumped per entry, throttled emits inside).
-            let result = expand_archive_into_scan(
-                &app,
-                &entry.path,
-                &formats,
-                &params.sort_method,
-                params.page_size,
-                &tracker,
-                |images, _done| {
-                    for img in images {
-                        pending.push(img);
+    for page in entries.chunks(params.page_size.max(1)) {
+        let dimensions: Vec<_> = page
+            .par_iter()
+            .map(|entry| {
+                if entry.is_archive {
+                    return (None, None);
+                }
+                let result = get_image_dimensions(Path::new(&entry.path));
+                let n = tracker.info_loaded.fetch_add(1, Ordering::Relaxed) + 1;
+                if n.is_multiple_of(16) {
+                    tracker.emit_info(&app);
+                }
+                result
+            })
+            .collect();
+        for (entry, (width, height)) in page.iter().zip(dimensions) {
+            if entry.is_archive {
+                // expand_archive_into_scan streams entries through the on_batch
+                // closure as workers finish them, and updates the tracker
+                // (info_total/thumb_total bumped on listing, info_loaded/
+                // thumb_generated bumped per entry, throttled emits inside).
+                let result = expand_archive_into_scan(
+                    &app,
+                    &entry.path,
+                    &formats,
+                    &params.sort_method,
+                    params.page_size,
+                    &tracker,
+                    |images, _done| {
+                        for img in images {
+                            pending.push(img);
+                            if pending.len() >= params.page_size {
+                                total_emitted += pending.len();
+                                let _ = app.emit(
+                                    "images:batch",
+                                    ImageBatch {
+                                        images: std::mem::take(&mut pending),
+                                        done: false,
+                                    },
+                                );
+                            }
+                        }
+                    },
+                );
+                match result {
+                    ExpansionResult::Listed => {
+                        // Entries already streamed; tracker already updated.
+                    }
+                    ExpansionResult::Locked(placeholder) => {
+                        // Placeholder occupies one display tile and is immediately
+                        // ready (no thumbnail involved).
+                        tracker.info_total.fetch_add(1, Ordering::Relaxed);
+                        tracker.info_loaded.fetch_add(1, Ordering::Relaxed);
+                        tracker.emit_info(&app);
+                        pending.push(placeholder);
                         if pending.len() >= params.page_size {
                             total_emitted += pending.len();
                             let _ = app.emit(
@@ -241,64 +267,39 @@ pub async fn scan_directory(app: AppHandle, params: ScanParams) -> Result<(), St
                             );
                         }
                     }
-                },
-            );
-            match result {
-                ExpansionResult::Listed => {
-                    // Entries already streamed; tracker already updated.
-                }
-                ExpansionResult::Locked(placeholder) => {
-                    // Placeholder occupies one display tile and is immediately
-                    // ready (no thumbnail involved).
-                    tracker.info_total.fetch_add(1, Ordering::Relaxed);
-                    tracker.info_loaded.fetch_add(1, Ordering::Relaxed);
-                    tracker.emit_info(&app);
-                    pending.push(placeholder);
-                    if pending.len() >= params.page_size {
-                        total_emitted += pending.len();
-                        let _ = app.emit(
-                            "images:batch",
-                            ImageBatch {
-                                images: std::mem::take(&mut pending),
-                                done: false,
-                            },
-                        );
+                    ExpansionResult::Skipped(msg) => {
+                        eprintln!("Skipping archive {}: {}", entry.path, msg);
                     }
                 }
-                ExpansionResult::Skipped(msg) => {
-                    eprintln!("Skipping archive {}: {}", entry.path, msg);
-                }
-            }
-        } else {
-            let (width, height) = loose_dims.get(&entry.path).copied().unwrap_or((None, None));
-            pending.push(WImage {
-                source: entry.path.clone(),
-                relative_path: entry.relative_path.clone(),
-                width,
-                height,
-                thumbnails: None,
-                source_id: folder_source_ids.get(&entry.root_path).copied(),
-                locked: None,
-                selectable_file: Some(SelectableFileIdentity {
-                    package_key: normalize_library_path_key(&entry.root_path),
-                    entry_key: normalize_library_path_key(&entry.path),
-                    locator: entry.path.clone(),
+            } else {
+                pending.push(WImage {
+                    source: entry.path.clone(),
                     relative_path: entry.relative_path.clone(),
-                }),
-            });
-            if pending.len() >= params.page_size {
-                total_emitted += pending.len();
-                let _ = app.emit(
-                    "images:batch",
-                    ImageBatch {
-                        images: std::mem::take(&mut pending),
-                        done: false,
-                    },
-                );
+                    width,
+                    height,
+                    thumbnails: None,
+                    source_id: folder_source_ids.get(&entry.root_path).copied(),
+                    locked: None,
+                    selectable_file: Some(SelectableFileIdentity {
+                        package_key: normalize_library_path_key(&entry.root_path),
+                        entry_key: normalize_library_path_key(&entry.path),
+                        locator: entry.path.clone(),
+                        relative_path: entry.relative_path.clone(),
+                    }),
+                });
+                if pending.len() >= params.page_size {
+                    total_emitted += pending.len();
+                    let _ = app.emit(
+                        "images:batch",
+                        ImageBatch {
+                            images: std::mem::take(&mut pending),
+                            done: false,
+                        },
+                    );
+                }
             }
         }
     }
-
     if !pending.is_empty() {
         total_emitted += pending.len();
         let _ = app.emit(

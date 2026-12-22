@@ -17,6 +17,8 @@ import { SettingsField, SettingsSection } from "./SettingsField";
 export function GallerySettingsSection() {
   const t = useI18n();
   const platform = usePlatform();
+  const gallery = useSettingsStore((s) => s.gallery);
+  const setGallery = useSettingsStore((s) => s.setGallery);
   const sortMethod = useSettingsStore((s) => s.sortMethod);
   const setSortMethod = useSettingsStore((s) => s.setSortMethod);
   const pageSize = useSettingsStore((s) => s.pageSize);
@@ -46,6 +48,51 @@ export function GallerySettingsSection() {
 
   return (
     <SettingsSection>
+      <SettingsField id="setting-galleryMode" label={t("settings:galleryMode")}>
+        <Select
+          value={gallery.mode}
+          onChange={(event) =>
+            setGallery({ mode: event.target.value as typeof gallery.mode })
+          }
+        >
+          <option value="classic">{t("settings:classic")}</option>
+          <option value="minimal">{t("settings:minimal")}</option>
+          <option value="organize">{t("settings:organize")}</option>
+        </Select>
+      </SettingsField>
+      <SettingsField
+        id="setting-viewerControls"
+        label={t("settings:viewerControls")}
+      >
+        <Select
+          value={gallery.controls}
+          onChange={(event) =>
+            setGallery({
+              controls: event.target.value as typeof gallery.controls,
+            })
+          }
+        >
+          <option value="auto">{t("settings:controlsAuto")}</option>
+          <option value="always">{t("settings:controlsAlways")}</option>
+          <option value="hidden">{t("settings:controlsHidden")}</option>
+        </Select>
+      </SettingsField>
+      {(["fullscreenOnOpen", "recursive", "rememberPosition"] as const).map(
+        (key) => (
+          <label
+            htmlFor={`setting-${key}`}
+            key={key}
+            className="flex items-center justify-between gap-4 text-sm"
+          >
+            <span>{t(`settings:${key}`)}</span>
+            <Switch
+              id={`setting-${key}`}
+              checked={gallery[key]}
+              onCheckedChange={(checked) => setGallery({ [key]: checked })}
+            />
+          </label>
+        ),
+      )}
       {platform.capabilities.canDragDropFolders && (
         <SettingsField
           id="setting-externalDropBehavior"

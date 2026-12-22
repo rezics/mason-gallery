@@ -21,6 +21,7 @@ import { usePlatform } from "@/context/PlatformContext";
 import { useThumbnailRequest } from "@/hooks/useThumbnailRequest";
 import { useI18n } from "@/i18n";
 import { getColumnCount } from "@/lib/columnBreakpoints";
+import { enterViewerFullscreen } from "@/lib/fullscreen";
 import {
   anchorAt,
   anchorTop,
@@ -117,6 +118,7 @@ function ImageCell({
   const openViewer = useViewerStore((s) => s.openViewer);
   const platform = usePlatform();
   const folderThumbnails = useSettingsStore((s) => s.folderThumbnails);
+  const gallery = useSettingsStore((s) => s.gallery);
   const modeEnabled = useSelectionStore((s) => s.modeEnabled);
   const selected = useSelectionStore((s) =>
     data.selectableFile ? s.entries.has(data.selectableFile.entryKey) : false,
@@ -129,7 +131,8 @@ function ImageCell({
       : { ...data, thumbnails: liveThumbnails };
   const selectable = data.selectableFile != null;
   const selectMode = modeEnabled && selectable;
-  const showSelected = selectMode && selected;
+  const organize = gallery.mode === "organize";
+  const showSelected = (selectMode || organize) && selected;
 
   const hookEnabled =
     folderThumbnails === "lazy" &&
@@ -181,78 +184,106 @@ function ImageCell({
     : platform.getImageUrl(entry.source);
 
   return (
-    <button
-      ref={tileRef as RefCallback<HTMLButtonElement>}
-      type="button"
-      className={cn(
-        "relative block w-full cursor-pointer overflow-hidden rounded-md bg-muted p-0 transition-shadow hover:shadow-lg",
-        showSelected
-          ? "ring-2 ring-brand ring-offset-1 ring-offset-background"
-          : "border-0",
-      )}
-      onClick={(event) => {
-        if (selectMode) {
-          selection?.onActivate(index, event.shiftKey);
-          return;
-        }
-        openViewer(data.globalIndex);
-      }}
-      draggable={!!platform.dragOriginals || !!platform.prepareImageDrag}
-      onDragStart={(event) => {
-        if (platform.dragOriginals) {
-          event.preventDefault();
-          const entries = useSelectionStore.getState().entries;
-          const sources = showSelected
-            ? Array.from(entries.values(), (entry) => entry.locator)
-            : [data.source];
-          void platform
-            .dragOriginals(sources)
-            .catch(() =>
-              toast.add({ title: t("viewer:dragFailed"), type: "error" }),
-            );
-        } else {
-          platform.prepareImageDrag?.(data, event.dataTransfer);
-        }
-      }}
-      aria-pressed={selectMode ? selected : undefined}
-      aria-label={
-        selectMode
-          ? selected
-            ? t("selection:selectedPressed")
-            : t("selection:notSelectedPressed")
-          : undefined
-      }
-    >
-      <img
-        src={fallback || platform.getImageUrl(entry.source)}
-        draggable={
-          platform.dragOriginals || platform.prepareImageDrag
-            ? false
+    <div className="relative">
+      <button
+        ref={tileRef as RefCallback<HTMLButtonElement>}
+        type="button"
+        className={cn(
+          "relative block w-full cursor-pointer overflow-hidden rounded-md bg-muted p-0 transition-shadow hover:shadow-lg",
+          showSelected
+            ? "ring-2 ring-brand ring-offset-1 ring-offset-background"
+            : "border-0",
+        )}
+        onClick={(event) => {
+          if (selectMode) {
+            selection?.onActivate(index, event.shiftKey);
+            return;
+          }
+          if (gallery.fullscreenOnOpen)
+            enterViewerFullscreen(platform.fullscreen);
+          openViewer(data.globalIndex);
+        }}
+        draggable={!!platform.dragOriginals || !!platform.prepareImageDrag}
+        onDragStart={(event) => {
+          if (platform.dragOriginals) {
+            event.preventDefault();
+            const entries = useSelectionStore.getState().entries;
+            const sources = showSelected
+              ? Array.from(entries.values(), (entry) => entry.locator)
+              : [data.source];
+            void platform
+              .dragOriginals(sources)
+              .catch(() =>
+                toast.add({ title: t("viewer:dragFailed"), type: "error" }),
+              );
+          } else {
+            platform.prepareImageDrag?.(data, event.dataTransfer);
+          }
+        }}
+        aria-pressed={selectMode ? selected : undefined}
+        aria-label={
+          selectMode
+            ? selected
+              ? t("selection:selectedPressed")
+              : t("selection:notSelectedPressed")
             : undefined
         }
-        srcSet={srcSet}
-        sizes={sizes}
-        alt=""
-        loading="lazy"
-        width={entry.width ?? undefined}
-        height={entry.height ?? undefined}
-        className="block w-full"
-        style={{
-          aspectRatio:
-            entry.width && entry.height
-              ? `${entry.width} / ${entry.height}`
-              : undefined,
-        }}
-      />
-      {showSelected && (
-        <>
-          <span className="pointer-events-none absolute inset-0 bg-brand/20" />
-          <span className="absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded-full bg-brand text-brand-foreground shadow">
-            <Check className="size-3.5" />
+      >
+        <img
+          src={fallback || platform.getImageUrl(entry.source)}
+          draggable={
+            platform.dragOriginals || platform.prepareImageDrag
+              ? false
+              : undefined
+          }
+          srcSet={srcSet}
+          sizes={sizes}
+          alt={entry.relativePath.split("/").pop() ?? entry.relativePath}
+          loading="lazy"
+          width={entry.width ?? undefined}
+          height={entry.height ?? undefined}
+          className="block w-full"
+          style={{
+            aspectRatio:
+              entry.width && entry.height
+                ? `${entry.width} / ${entry.height}`
+                : undefined,
+          }}
+        />
+        {organize && !selectMode && (
+          <span
+            className="absolute inset-x-0 bottom-0 truncate bg-black/60 px-2 py-1 text-left text-xs text-white"
+            title={data.galleryPath ?? data.relativePath}
+          >
+            {data.relativePath.split("/").pop()}
           </span>
-        </>
+        )}
+        {showSelected && (
+          <>
+            <span className="pointer-events-none absolute inset-0 bg-brand/20" />
+            <span className="absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded-full bg-brand text-brand-foreground shadow">
+              <Check className="size-3.5" />
+            </span>
+          </>
+        )}
+      </button>
+      {organize && selectable && !selectMode && (
+        <button
+          type="button"
+          aria-pressed={selected}
+          aria-label={t(
+            selected
+              ? "selection:selectedPressed"
+              : "selection:notSelectedPressed",
+          )}
+          className="absolute top-1.5 right-1.5 size-6 rounded-full border-2 border-white bg-black/20 shadow"
+          onClick={(e) => {
+            useSelectionStore.getState().setModeEnabled(true);
+            selection?.onActivate(index, e.shiftKey);
+          }}
+        />
       )}
-    </button>
+    </div>
   );
 }
 

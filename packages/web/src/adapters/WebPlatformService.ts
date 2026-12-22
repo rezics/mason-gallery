@@ -10,6 +10,7 @@ import type {
   PlatformService,
   ScanParams,
 } from "@mason-gallery/core";
+import { browserFullscreen } from "@mason-gallery/core/lib/fullscreen";
 import type { WebFileRegistry } from "../features/gallery/types";
 import { getInitialWebLanguage } from "../features/i18n/webLocaleRoutes";
 import {
@@ -299,6 +300,7 @@ async function listLibrarySourcesWithAccess(): Promise<LibrarySource[]> {
 }
 
 export const webPlatformService: PlatformService = {
+  fullscreen: browserFullscreen,
   get capabilities() {
     return {
       canDeleteFiles: false,
@@ -328,6 +330,7 @@ export const webPlatformService: PlatformService = {
 
       const fileHandles: {
         rootKey: string;
+        modified?: number;
         name: string;
         path: string;
         handle: FileSystemFileHandle;
@@ -348,6 +351,30 @@ export const webPlatformService: PlatformService = {
       }
 
       onCount?.(fileHandles.length);
+      const byTime = params.sort_method.startsWith("time");
+      if (byTime) {
+        for (
+          let offset = 0;
+          offset < fileHandles.length;
+          offset += IMAGE_PROBE_CONCURRENCY
+        ) {
+          await Promise.all(
+            fileHandles
+              .slice(offset, offset + IMAGE_PROBE_CONCURRENCY)
+              .map(async (entry) => {
+                entry.modified = (await entry.handle.getFile()).lastModified;
+              }),
+          );
+        }
+      }
+      const collator = new Intl.Collator(undefined, { numeric: true });
+      const direction = params.sort_method.endsWith("desc") ? -1 : 1;
+      fileHandles.sort(
+        (a, b) =>
+          direction *
+          ((byTime ? (a.modified ?? 0) - (b.modified ?? 0) : 0) ||
+            collator.compare(a.path, b.path)),
+      );
 
       let batch: ImageBatch["images"] = [];
 
@@ -370,6 +397,7 @@ export const webPlatformService: PlatformService = {
             return {
               source: id,
               relativePath: entry.path,
+              rootPath: entry.rootKey,
               width: dims?.width ?? null,
               height: dims?.height ?? null,
             };

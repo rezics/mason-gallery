@@ -172,7 +172,17 @@ export interface LibrarySourcePatch {
   isFavorite?: boolean;
 }
 
+export interface GalleryPreferences {
+  mode: "classic" | "minimal" | "organize";
+  controls: "auto" | "always" | "hidden";
+  fullscreenOnOpen: boolean;
+  recursive: boolean;
+  rememberPosition: boolean;
+}
+
 export interface Settings {
+  gallery: GalleryPreferences;
+  positions: { root: string; source: string; folder: string | null }[];
   formats: string[];
   sortMethod: SortMethod;
   pageSize: number;
@@ -371,6 +381,10 @@ export interface MigrationCandidate {
 }
 
 export interface PlatformService {
+  fullscreen?: {
+    active(): boolean | Promise<boolean>;
+    set(value: boolean): Promise<void>;
+  };
   capabilities: PlatformCapabilities;
 
   scanImages(

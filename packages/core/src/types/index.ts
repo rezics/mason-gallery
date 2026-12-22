@@ -23,6 +23,9 @@ export interface SelectableFileIdentity {
 }
 
 export interface WImage {
+  /** Display path, including any root and archive namespaces. */
+  galleryPath?: string;
+  rootPath?: string;
   source: string;
   relativePath: string;
   width: number | null;

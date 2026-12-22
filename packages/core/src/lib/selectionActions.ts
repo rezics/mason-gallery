@@ -109,8 +109,10 @@ export function coordinateGridAfterMove(results: MoveItemResult[]): void {
     return;
   }
 
+  const folderImageCounts = computeBatchFolderCounts(remaining);
   useAppStore.setState({
-    folderImageCounts: computeBatchFolderCounts(remaining),
+    folderImageCounts,
+    directoryTree: Object.keys(folderImageCounts),
   });
 }
 
@@ -146,8 +148,10 @@ export function coordinateGridAfterDelete(deletedPaths: string[]): void {
   viewer.mergeImages([], removed);
   const remaining = useViewerStore.getState().images;
   useViewerStore.setState({ totalCount: remaining.length });
+  const folderImageCounts = computeBatchFolderCounts(remaining);
   useAppStore.setState({
-    folderImageCounts: computeBatchFolderCounts(remaining),
+    folderImageCounts,
+    directoryTree: Object.keys(folderImageCounts),
   });
 }
 

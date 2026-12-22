@@ -83,11 +83,21 @@ export const useAppStore = create<AppState>((set) => ({
     }),
   updateFolderCounts: (counts) =>
     set((state) => {
-      const merged = { ...state.folderImageCounts };
+      const merged: Record<string, number> = Object.assign(
+        Object.create(null),
+        state.folderImageCounts,
+      );
+      const added: string[] = [];
       for (const [folder, count] of Object.entries(counts)) {
+        if (!Object.hasOwn(merged, folder)) added.push(folder);
         merged[folder] = (merged[folder] ?? 0) + count;
       }
-      return { folderImageCounts: merged };
+      return {
+        folderImageCounts: merged,
+        directoryTree: added.length
+          ? [...state.directoryTree, ...added]
+          : state.directoryTree,
+      };
     }),
   resetDirectoryState: () =>
     set({

@@ -4,7 +4,6 @@ import {
   openFolderAndScan,
   Progress,
   resetToDropZone,
-  useAppStore,
   useI18n,
   usePlatform,
   useSettingsStore,
@@ -14,11 +13,15 @@ import {
 import { Dialog } from "@mason-gallery/core/components/ui/dialog";
 import { Input } from "@mason-gallery/core/components/ui/input";
 import {
+  useGalleryReturn,
+  useGallerySequence,
+} from "@mason-gallery/core/hooks/useGallerySequence";
+import {
   useActionInputs,
   useInputSuspension,
 } from "@mason-gallery/core/input/useActionInputs";
 import { FolderOpen, LockKeyhole, UploadCloud } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { WebFolderRail } from "./WebFolderRail";
 
 type PreviewImage = {
@@ -337,19 +340,17 @@ export function WebGalleryPage() {
   const allImages = useViewerStore((s) => s.images);
   const isScanning = useViewerStore((s) => s.isScanning);
   const totalCount = useViewerStore((s) => s.totalCount);
-  const selectedFolder = useAppStore((s) => s.selectedFolder);
+
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const jumpRef = useRef<((index: number) => void) | null>(null);
+
   const showGridPosition = useSettingsStore((state) => state.showGridPosition);
   const [jumpOpen, setJumpOpen] = useState(false);
   const [jumpValue, setJumpValue] = useState("1");
 
-  const images = useMemo(() => {
-    const withIndex = allImages.map((img, i) => ({ ...img, globalIndex: i }));
-    if (!selectedFolder) return withIndex;
-    const prefix = `${selectedFolder}/`;
-    return withIndex.filter((img) => img.relativePath.startsWith(prefix));
-  }, [allImages, selectedFolder]);
+  const images = useGallerySequence();
+  useGalleryReturn(images, jumpRef);
+  const minimal = useSettingsStore((s) => s.gallery.mode === "minimal");
 
   const showEmptyGallery = allImages.length === 0 && !isScanning;
   useInputSuspension(jumpOpen);
@@ -371,7 +372,7 @@ export function WebGalleryPage() {
     isScanning && totalCount > 0 ? (allImages.length / totalCount) * 100 : 35;
 
   return (
-    <div className="flex h-full flex-col bg-background">
+    <div className="relative flex h-full flex-col bg-background">
       {isScanning && (
         <Progress
           aria-label={t("home:scanning")}
@@ -384,7 +385,13 @@ export function WebGalleryPage() {
         <WebEmptyGallery />
       ) : (
         <>
-          <div className="flex items-center justify-between border-b border-border bg-background/85 px-6 py-3 text-sm backdrop-blur">
+          <div
+            className={
+              minimal && !isScanning
+                ? "absolute right-3 top-0 z-30 flex gap-3 rounded-md bg-background p-2 opacity-0 hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100"
+                : "flex items-center justify-between border-b border-border bg-background/85 px-6 py-3 text-sm backdrop-blur"
+            }
+          >
             <button
               type="button"
               className="font-medium text-foreground"

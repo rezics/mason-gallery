@@ -43,6 +43,7 @@ import {
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open } from "@tauri-apps/plugin-dialog";
 import {
   loadArchiveSecret,
@@ -163,6 +164,10 @@ async function runScanCommand(
 }
 
 export const tauriPlatformService: PlatformService = {
+  fullscreen: {
+    active: () => getCurrentWindow().isFullscreen(),
+    set: (value) => getCurrentWindow().setFullscreen(value),
+  },
   capabilities: {
     canDeleteFiles: true,
     canRevealFile: true,

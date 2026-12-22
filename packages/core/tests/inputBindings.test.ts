@@ -189,7 +189,7 @@ describe("action bindings", () => {
       version: 3,
       settings: { ...old, language: "ja", externalDropBehavior: "open-only" },
     });
-    expect(migrated.version).toBe(5);
+    expect(migrated.version).toBe(6);
     expect(migrated.settings.language).toBe("ja");
     expect(migrated.settings.externalDropBehavior).toBe("open-only");
     expect(migrated.settings.inputBindings).toEqual(defaultInputSettings());

@@ -25,6 +25,7 @@ import {
   getActiveBreakpoint,
   resolveBreakpointWidth,
 } from "@/lib/columnBreakpoints";
+import { incrementalRefresh } from "@/lib/scanActions";
 import { shouldShowMultiselectEntry } from "@/lib/selectionContract";
 import { useAppStore } from "@/stores/appStore";
 import { useSelectionStore } from "@/stores/selectionStore";
@@ -49,6 +50,8 @@ export default function QuickGalleryPanel() {
   const [, navigate] = useLocation();
   const isOpen = useAppStore((state) => state.isQuickPanelOpen);
   const setOpen = useAppStore((state) => state.setQuickPanelOpen);
+  const gallery = useSettingsStore((s) => s.gallery);
+  const setGallery = useSettingsStore((s) => s.setGallery);
   const sortMethod = useSettingsStore((state) => state.sortMethod);
   const setSortMethod = useSettingsStore((state) => state.setSortMethod);
   const pageSize = useSettingsStore((state) => state.pageSize);
@@ -92,6 +95,23 @@ export default function QuickGalleryPanel() {
 
         <FieldGroup className="flex-1 overflow-auto p-5">
           <Field>
+            <FieldLabel htmlFor="quick-gallery-mode">
+              {t("settings:galleryMode")}
+            </FieldLabel>
+            <NativeSelect
+              id="quick-gallery-mode"
+              className="w-full"
+              value={gallery.mode}
+              onChange={(e) =>
+                setGallery({ mode: e.target.value as typeof gallery.mode })
+              }
+            >
+              <option value="classic">{t("settings:classic")}</option>
+              <option value="minimal">{t("settings:minimal")}</option>
+              <option value="organize">{t("settings:organize")}</option>
+            </NativeSelect>
+          </Field>
+          <Field>
             <FieldLabel htmlFor="quick-sort-method">
               {t("settings:sortMethod")}
             </FieldLabel>
@@ -99,9 +119,10 @@ export default function QuickGalleryPanel() {
               id="quick-sort-method"
               className="w-full"
               value={sortMethod}
-              onChange={(event) =>
-                setSortMethod(event.target.value as SortMethod)
-              }
+              onChange={(event) => {
+                setSortMethod(event.target.value as SortMethod);
+                void incrementalRefresh();
+              }}
             >
               <option value="name-asc">{t("settings:nameAsc")}</option>
               <option value="name-desc">{t("settings:nameDesc")}</option>
