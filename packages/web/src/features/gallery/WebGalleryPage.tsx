@@ -10,6 +10,10 @@ import {
   useViewerStore,
   WaterfallGrid,
 } from "@mason-gallery/core";
+import {
+  RemoteNotice,
+  RemoteSourceDialog,
+} from "@mason-gallery/core/components/RemoteSourceDialog";
 import { Dialog } from "@mason-gallery/core/components/ui/dialog";
 import { Input } from "@mason-gallery/core/components/ui/input";
 import {
@@ -266,11 +270,12 @@ export function WebEmptyGallery({
 }) {
   const t = useI18n();
   const platform = usePlatform();
+  const [remote, setRemote] = useState(false);
   const showPreview = useLargePreview();
   const canDragDrop = platform.capabilities.canDragDropFolders;
 
   return (
-    <div className="relative h-full overflow-hidden bg-background text-foreground">
+    <div className="relative h-full overflow-auto bg-background text-foreground">
       <div
         className="pointer-events-none absolute inset-0 [background-size:28px_28px] [mask-image:linear-gradient(90deg,black,transparent_28%,transparent_72%,black)]"
         style={{
@@ -299,6 +304,22 @@ export function WebEmptyGallery({
               {t("home:webOpenFolder")}
             </Button>
 
+            {onOpenFolder === openFolderAndScan && platform.remoteImages && (
+              <>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="mt-2 w-full"
+                  onClick={() => setRemote(true)}
+                >
+                  {t("home:remote")}
+                </Button>
+                <RemoteSourceDialog
+                  open={remote}
+                  onClose={() => setRemote(false)}
+                />
+              </>
+            )}
             {canDragDrop && (
               <>
                 <div className="my-9 flex items-center gap-7 text-base font-medium text-muted-foreground">
@@ -432,6 +453,7 @@ export function WebGalleryPage() {
         </>
       )}
 
+      <RemoteNotice />
       <ImageViewer />
       <Dialog
         open={jumpOpen}

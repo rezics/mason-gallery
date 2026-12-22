@@ -3,6 +3,7 @@ import {
   Database,
   Folder,
   FolderOpen,
+  Globe,
   Home,
   Info,
   MessageSquare,
@@ -15,8 +16,9 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { useLocation } from "wouter";
+import { RemoteSourceDialog } from "@/components/RemoteSourceDialog";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -66,6 +68,7 @@ export default function MenuBar({
 }: MenuBarProps) {
   const t = useI18n();
   const platform = usePlatform();
+  const [remote, setRemote] = useState(false);
   const toggleQuickPanel = useAppStore((state) => state.toggleQuickPanel);
   const toggleSidebar = useAppStore((state) => state.toggleSidebar);
   const isAppSidebarOpen = useAppStore((state) => state.isAppSidebarOpen);
@@ -120,6 +123,12 @@ export default function MenuBar({
             <DropdownMenuItem onClick={() => void openArchive()}>
               <Archive data-icon="inline-start" />
               {t("archive:openArchive")}
+            </DropdownMenuItem>
+          )}
+          {platform.remoteImages && (
+            <DropdownMenuItem onClick={() => setRemote(true)}>
+              <Globe data-icon="inline-start" />
+              {t("home:remote")}
             </DropdownMenuItem>
           )}
           <DropdownMenuSeparator />
@@ -256,6 +265,11 @@ export default function MenuBar({
       </Button>
 
       <div className={cn("ml-1 flex h-9 items-center")}>{trailing}</div>
+      <RemoteSourceDialog
+        open={remote}
+        onClose={() => setRemote(false)}
+        onReady={() => navigate("/gallery")}
+      />
     </header>
   );
 }

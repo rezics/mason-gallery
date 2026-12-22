@@ -10,6 +10,14 @@ import {
 } from "@mason-gallery/core/hooks/useGallerySequence";
 import { setI18nLanguage, useI18n } from "@mason-gallery/core/i18n";
 import { browserFullscreen } from "@mason-gallery/core/lib/fullscreen";
+import {
+  type Config,
+  channel,
+  manifestPage,
+  type Picture,
+  parseConfig,
+  record,
+} from "@mason-gallery/core/lib/galleryProtocol";
 import { computeBatchFolderCounts } from "@mason-gallery/core/lib/scanActions";
 import { createDefaultSettings } from "@mason-gallery/core/persistence/settingsSchema";
 import { useAppStore } from "@mason-gallery/core/stores/appStore";
@@ -19,14 +27,6 @@ import { resolveSupportedLanguage } from "@mason-gallery/i18n";
 import { FolderTree } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { WebFolderRail } from "../features/gallery/WebFolderRail";
-import {
-  type Config,
-  channel,
-  manifestPage,
-  type Picture,
-  parseConfig,
-  record,
-} from "./protocol";
 
 // Each frame owns one read-only adapter and one set of stores. No host
 // shortcuts, persistence, folder handles or desktop file operations.

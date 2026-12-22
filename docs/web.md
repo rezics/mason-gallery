@@ -92,3 +92,30 @@ Create the frame with `/embed/?parent=URL_ENCODED_HOST_ORIGIN`. Always check the
 3. Handle `change`, `pick`, `close` and `error`. Media events return IDs. Destroy the frame and unregister listeners on unmount.
 
 The reference host is in [public/mason-gallery.js](../public/mason-gallery.js). The [example page](../public/integration/index.html) runs directly from the CLI at `/integration/`.
+
+## Remote galleries
+
+On desktop choose **File → Open remote gallery**. In the standalone [Web app](https://mason-gallery.rezics.com/app/), use **Open remote gallery** under the folder button. You can enter a manifest URL or a public WebDAV collection. Direct WebDAV requires HTTPS (or loopback), browser access to PROPFIND with Depth and Content-Type headers, and access to the original images. Direct connections have no server-side thumbnail generator. When you control the server, use the gateway below for private sources or large originals.
+
+### Read-only WebDAV gateway
+
+```sh
+mason-gallery --webdav https://dav.example.org/albums/ --port 8080 --no-open
+```
+
+Use a read-only account. Configure the service environment with `MASON_DAV_USER` and `MASON_DAV_PASSWORD` for Basic authentication, or only `MASON_DAV_TOKEN` for Bearer authentication. Never put a password in a URL. The host selects a single collection at startup. A client cannot request an arbitrary upstream address. The gateway uses Depth 1 PROPFIND requests, ignores redirects and links outside the configured collection, and streams image content on demand. Publishing a private source makes it available to anyone who can reach the gateway, so restrict client access separately.
+
+The gateway lists the collection before returning the first page. Use a smaller collection if it exceeds 64 levels, 10,000 directories, 200,000 entries or 16 MiB per directory response. The memory cache only contains previews. Creating a preview downloads the remote original on the gateway. The original is fetched again when opened. Retry a failed listing from the gallery. After a restart the gateway rebuilds the catalog on demand.
+
+By default, open the CLI URL directly. To let an application on another origin read the API, add `--allow-origin https://editor.example.com` for each trusted client. For desktop WebViews, use the exact origin for that installation, such as `http://tauri.localhost` or `tauri://localhost`. Enabling cross-origin access allows cross-origin image display. The API and iframe allowlists are separate. Restrict the network boundary and use an authenticated reverse proxy for shared deployments.
+
+### SFTP, SMB, S3 and other storage
+
+Configure a read-only [rclone remote](https://rclone.org/overview/) named `photos`. Keep its credentials in rclone. Start the [WebDAV bridge](https://rclone.org/commands/rclone_serve_webdav/) on loopback, then run Mason Gallery in another process.
+
+```sh
+rclone serve webdav photos:albums --read-only --addr 127.0.0.1:8686
+mason-gallery --webdav http://127.0.0.1:8686/ --port 8080 --no-open
+```
+
+Use the same bridge for SFTP, SMB, S3, FTP and FTPS configurations. Configure the backend protocol and encryption in rclone. For a local smoke test, replace `photos:albums` with a directory containing a few images. Check `http://127.0.0.1:8080/api/v1/gallery` and open the gallery root to verify thumbnail and original loading.

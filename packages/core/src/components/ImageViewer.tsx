@@ -39,7 +39,7 @@ import Zoom from "yet-another-react-lightbox/plugins/zoom";
 import "yet-another-react-lightbox/styles.css";
 import { ConfirmDialog, Dialog } from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toast";
-import { usePlatform } from "@/context/PlatformContext";
+import { useGalleryPlatform } from "@/hooks/useGalleryPlatform";
 import { useI18n } from "@/i18n";
 import {
   type ActionHandlers,
@@ -91,7 +91,7 @@ export default function ImageViewer() {
 }
 
 function OpenViewer() {
-  const platform = usePlatform();
+  const platform = useGalleryPlatform();
   const t = useI18n();
   const sequence = useGallerySequence();
   const images = useMemo(

@@ -17,7 +17,7 @@ import {
   useState,
 } from "react";
 import { toast } from "@/components/ui/toast";
-import { usePlatform } from "@/context/PlatformContext";
+import { useGalleryPlatform } from "@/hooks/useGalleryPlatform";
 import { useThumbnailRequest } from "@/hooks/useThumbnailRequest";
 import { useI18n } from "@/i18n";
 import { getColumnCount } from "@/lib/columnBreakpoints";
@@ -117,7 +117,7 @@ function ImageCell({
 }: RenderComponentProps<ImageCellData>) {
   const t = useI18n();
   const openViewer = useViewerStore((s) => s.openViewer);
-  const platform = usePlatform();
+  const platform = useGalleryPlatform();
   const folderThumbnails = useSettingsStore((s) => s.folderThumbnails);
   const gallery = useSettingsStore((s) => s.gallery);
   const modeEnabled = useSelectionStore((s) => s.modeEnabled);

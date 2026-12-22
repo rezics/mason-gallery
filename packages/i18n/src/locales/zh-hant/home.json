@@ -1,4 +1,7 @@
 {
+  "remote": "開啟遠端圖庫",
+  "manifest": "圖庫清單",
+  "remoteHint": "請輸入允許瀏覽器存取的網址。私人 WebDAV 請透過 Mason Gallery CLI 連線，網址中請勿包含密碼。",
   "sourceUnavailable": "無法載入圖庫",
   "retrySource": "重試",
   "dropZoneTitle": "將資料夾拖放到此處",

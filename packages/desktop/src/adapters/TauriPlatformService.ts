@@ -40,6 +40,7 @@ import {
   parseSelectionState,
   parseSystemIntegrationStatus,
 } from "@mason-gallery/core";
+import { remoteImages } from "@mason-gallery/core/lib/remoteImages";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
@@ -164,6 +165,7 @@ async function runScanCommand(
 }
 
 export const tauriPlatformService: PlatformService = {
+  remoteImages,
   fullscreen: {
     active: () => getCurrentWindow().isFullscreen(),
     set: (value) => getCurrentWindow().setFullscreen(value),

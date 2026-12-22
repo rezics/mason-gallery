@@ -1,4 +1,7 @@
 {
+  "remote": "打开远程图库",
+  "manifest": "图库清单",
+  "remoteHint": "请输入允许浏览器访问的网址。私有 WebDAV 请通过 Mason Gallery CLI 连接，网址中不要包含密码。",
   "sourceUnavailable": "无法加载图库",
   "retrySource": "重试",
   "dropZoneTitle": "将文件夹拖放到此处",

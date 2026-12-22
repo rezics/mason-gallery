@@ -1,12 +1,12 @@
 {
   "name": "@mason-gallery/desktop",
-  "version": "2.6.0",
+  "version": "2.7.0",
   "type": "module",
   "private": true,
   "dependencies": {
     "@mason-gallery/core": "workspace:*",
     "@tauri-apps/api": "^2",
-    "@tauri-apps/plugin-dialog": "^2.6.0",
+    "@tauri-apps/plugin-dialog": "^2.7.0",
     "@tauri-apps/plugin-fs": "^2.4.5",
     "@tauri-apps/plugin-opener": "^2.5.3",
     "@tauri-apps/plugin-process": "^2.3.1",

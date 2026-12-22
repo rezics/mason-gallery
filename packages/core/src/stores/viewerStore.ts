@@ -6,9 +6,15 @@ import {
   thumbnailKey,
 } from "@/lib/thumbnailCache";
 import type { Thumbnail, WImage } from "@/types";
-import type { ScanInfoProgress, ScanThumbProgress } from "@/types/platform";
+import type {
+  RemoteSource,
+  ScanInfoProgress,
+  ScanThumbProgress,
+} from "@/types/platform";
 
 interface ViewerState {
+  remote: RemoteSource | null;
+  remoteError: boolean;
   images: WImage[];
   currentIndex: number;
   isViewerOpen: boolean;
@@ -60,6 +66,8 @@ interface ViewerState {
 }
 
 export const useViewerStore = create<ViewerState>((set, get) => ({
+  remote: null,
+  remoteError: false,
   images: [],
   currentIndex: 0,
   isViewerOpen: false,
@@ -108,6 +116,8 @@ export const useViewerStore = create<ViewerState>((set, get) => ({
   resetAndScan: () => {
     clearThumbnailCache();
     set((state) => ({
+      remote: null,
+      remoteError: false,
       images: [],
       currentIndex: 0,
       isViewerOpen: false,
@@ -127,6 +137,8 @@ export const useViewerStore = create<ViewerState>((set, get) => ({
   reset: () => {
     clearThumbnailCache();
     set({
+      remote: null,
+      remoteError: false,
       images: [],
       currentIndex: 0,
       isViewerOpen: false,

@@ -92,7 +92,7 @@ export function parseConfig(input: unknown, base: string): Config {
 
 export async function manifestPage(href: string, signal: AbortSignal) {
   const response = await fetch(href, {
-    signal,
+    signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]),
     credentials: "same-origin",
     redirect: "error",
     referrerPolicy: "no-referrer",

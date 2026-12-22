@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## [2.7.0] - 2026-12-23
+
+### added
+- Open a gallery manifest or browser-accessible WebDAV collection on desktop or in [the Web app](https://mason-gallery.rezics.com/app/). Remote sources are read-only and kept out of local file operations and position history.
+- Serve private WebDAV collections with `mason-gallery --webdav https://dav.example.org/photos/ --port 8080`. Configure Basic or Bearer authentication on the server. No credentials are sent to the embedded client.
+- Connect other storage via a read-only rclone bridge. See the [setup and deployment guide](https://github.com/rezics/mason-gallery/blob/v2.7.0/docs/web.md#remote-galleries) and [live embedding example](https://mason-gallery.rezics.com/integration/).
+
 ## [2.6.0] - 2026-12-23
 
 ### added

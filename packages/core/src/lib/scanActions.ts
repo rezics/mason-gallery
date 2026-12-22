@@ -8,10 +8,15 @@ import { useSelectionStore } from "@/stores/selectionStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useViewerStore } from "@/stores/viewerStore";
 import type { ScanParams, WImage } from "@/types";
-import type { DroppedSource, LibraryEffect } from "@/types/platform";
+import type {
+  DroppedSource,
+  LibraryEffect,
+  RemoteSource,
+} from "@/types/platform";
 import { galleryPaths } from "./gallerySequence";
 
 let activeScanOperation = 0;
+let remoteRequest: AbortController | undefined;
 
 export type ScanOpenOptions = {
   isRescan?: boolean;
@@ -24,6 +29,8 @@ export type OpenSourcesOptions = {
 };
 
 function beginScanOperation(): number {
+  remoteRequest?.abort();
+  remoteRequest = undefined;
   activeScanOperation += 1;
   return activeScanOperation;
 }
@@ -311,7 +318,59 @@ export async function openSources(
   }
 }
 
+export async function openRemote(
+  source: RemoteSource,
+  onReady?: () => void,
+  signal?: AbortSignal,
+) {
+  const read = getPlatform().remoteImages;
+  if (!read) throw Error("Unsupported source");
+  const operation = beginScanOperation();
+  const controller = new AbortController();
+  remoteRequest = controller;
+  const viewer = useViewerStore.getState();
+  const app = useAppStore.getState();
+  let started = false;
+  if (!onReady) viewer.setScanning(true);
+  try {
+    for await (const batch of read(
+      source,
+      signal ? AbortSignal.any([controller.signal, signal]) : controller.signal,
+    )) {
+      if (!isActiveScan(operation)) return;
+      if (!batch.length) continue;
+      if (!started) {
+        viewer.resetAndScan();
+        app.resetDirectoryState();
+        app.setFolders([]);
+        useViewerStore.setState({ remote: source });
+        started = true;
+        onReady?.();
+      }
+      viewer.appendImages(batch);
+      app.updateFolderCounts(computeBatchFolderCounts(batch));
+    }
+    if (!started) throw Error("No images");
+  } catch (error) {
+    if (isActiveScan(operation) && !signal?.aborted) {
+      if (started || viewer.remote)
+        useViewerStore.setState({ remoteError: true });
+      throw error;
+    }
+  } finally {
+    if (isActiveScan(operation)) {
+      remoteRequest = undefined;
+      viewer.setScanning(false);
+      viewer.setTotalCount(useViewerStore.getState().images.length);
+    }
+  }
+}
+
 export function refresh() {
+  if (useViewerStore.getState().remote) {
+    void incrementalRefresh();
+    return;
+  }
   const { folders } = useAppStore.getState();
   if (folders.length > 0) {
     void startScan(folders, { isRescan: true });
@@ -321,7 +380,12 @@ export function refresh() {
 export async function incrementalRefresh() {
   const { folders } = useAppStore.getState();
   const viewerState = useViewerStore.getState();
-  if (folders.length === 0 || viewerState.isScanning) return;
+  if (viewerState.isScanning) return;
+  if (viewerState.remote) {
+    await openRemote(viewerState.remote).catch(() => {});
+    return;
+  }
+  if (!folders.length) return;
 
   const { relayout, setScanning } = viewerState;
   const project = galleryPaths(folders);

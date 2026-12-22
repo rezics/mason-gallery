@@ -10,6 +10,7 @@ Masonry layout Image Viewer — desktop, web, and CLI.
 
 [Try the integration demo](https://mason-gallery.rezics.com/integration/) or read the [deployment and API guide](docs/web.md).
 Run `mason-gallery --root ./photos --port 8080` to serve a read-only gallery locally.
+Use `--webdav https://dav.example.com/photos/` for a remote gallery, or [connect other storage via rclone](docs/web.md#remote-galleries).
 The same viewer supports direct links, JavaScript, React, custom elements and an iframe protocol.
 
 ## Controls
@@ -135,8 +136,8 @@ git pull --ff-only origin main
 task check
 task test
 
-git tag v2.6.0
-git push origin v2.6.0
+git tag v2.7.0
+git push origin v2.7.0
 ```
 
 The tag starts **Release Desktop** and deploys the production Web Worker.

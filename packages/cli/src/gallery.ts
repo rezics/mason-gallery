@@ -140,7 +140,7 @@ export function galleryApi(source: Source) {
       res.end();
     };
     res.setHeader("Cache-Control", "private, no-store");
-    res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+
     if (req.method !== "GET" && req.method !== "HEAD") return fail(405);
     const match = /^\/api\/v1\/images\/([0-9a-f]{32})(\/thumb)?$/.exec(
       url.pathname,

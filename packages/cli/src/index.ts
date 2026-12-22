@@ -6,11 +6,14 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import sirv from "sirv";
 import { galleryApi, localGallery } from "./gallery";
+import { webdavGallery } from "./webdav";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     port: { type: "string" },
+    "allow-origin": { type: "string", multiple: true },
+    webdav: { type: "string" },
     root: { type: "string" },
     parent: { type: "string", multiple: true },
     origin: { type: "string" },
@@ -20,7 +23,7 @@ const { values, positionals } = parseArgs({
 });
 if (values.help) {
   console.log(
-    "mason-gallery [port] [--root DIRECTORY] [--port PORT] [--no-open] [--parent ORIGIN] [--origin PUBLIC_ORIGIN]",
+    "mason-gallery [port] [--root DIRECTORY | --webdav URL] [--port PORT] [--no-open] [--parent ORIGIN] [--allow-origin ORIGIN] [--origin PUBLIC_ORIGIN]",
   );
   process.exit(0);
 }
@@ -38,9 +41,17 @@ function origin(value: string) {
     throw Error("Expected an exact HTTP(S) origin");
   return url.origin;
 }
+const readers = (values["allow-origin"] ?? []).map((o) =>
+  o === "tauri://localhost" ? o : origin(o),
+);
 const parents = (values.parent ?? []).map(origin);
 const external = values.origin ? origin(values.origin) : null;
-const api = values.root ? galleryApi(await localGallery(values.root)) : null;
+if (values.webdav && values.root) throw Error("Select one source");
+const api = values.webdav
+  ? galleryApi(webdavGallery(values.webdav))
+  : values.root
+    ? galleryApi(await localGallery(values.root))
+    : null;
 const webDir = fileURLToPath(new URL("./web/", import.meta.url));
 const serve = sirv(webDir, { etag: true });
 const server = createServer((req, res) => {
@@ -66,6 +77,12 @@ const server = createServer((req, res) => {
       res.writeHead(404).end();
       return;
     }
+    if (readers.length) {
+      res.setHeader("Vary", "Origin");
+      const from = req.headers.origin;
+      if (from && readers.includes(from))
+        res.setHeader("Access-Control-Allow-Origin", from);
+    } else res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
     void api(req, res, url);
     return;
   }

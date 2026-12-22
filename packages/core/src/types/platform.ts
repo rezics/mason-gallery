@@ -380,7 +380,15 @@ export interface MigrationCandidate {
   matchScore: number;
 }
 
+export interface RemoteSource {
+  kind: "manifest" | "webdav";
+  address: string;
+}
 export interface PlatformService {
+  remoteImages?: (
+    source: RemoteSource,
+    signal: AbortSignal,
+  ) => AsyncIterable<WImage[]>;
   fullscreen?: {
     active(): boolean | Promise<boolean>;
     set(value: boolean): Promise<void>;

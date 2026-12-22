@@ -1,4 +1,7 @@
 {
+  "remote": "Open remote gallery",
+  "manifest": "Gallery manifest",
+  "remoteHint": "Use a URL that allows browser access. For private WebDAV, connect through the Mason Gallery CLI. Keep passwords out of URLs.",
   "sourceUnavailable": "Gallery unavailable",
   "retrySource": "Try again",
   "dropZoneTitle": "Drop folders here",

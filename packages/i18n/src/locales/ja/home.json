@@ -1,4 +1,7 @@
 {
+  "remote": "リモートギャラリーを開く",
+  "manifest": "ギャラリーのマニフェスト",
+  "remoteHint": "ブラウザーからアクセス可能な URL を入力してください。非公開 WebDAV には Mason Gallery CLI を使い、URL にパスワードを含めないでください。",
   "sourceUnavailable": "ギャラリーを読み込めません",
   "retrySource": "再試行",
   "dropZoneTitle": "ここにフォルダーをドロップ",

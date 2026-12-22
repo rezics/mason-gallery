@@ -1,5 +1,5 @@
 import {expect,test} from "bun:test";
-import {parseConfig,manifestPage} from "../src/embed/protocol";
+import {parseConfig,manifestPage} from "../../core/src/lib/galleryProtocol";
 const base="https://example.com/a/";
 test("embeds resolve relative media URLs and reject invalid sources",()=>{
  const cfg=parseConfig({items:[{src:"a.jpg",id:"one",thumb:"b.webp"}]},base);

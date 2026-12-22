@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to build, for example v2.6.0"
+        description: "Release tag to build, for example v2.7.0"
         required: true
         type: string
       repair_only:
@@ -50,7 +50,7 @@ jobs:
             target: darwin-aarch64
             bundle-dir: packages/desktop/src-tauri/target/aarch64-apple-darwin/release/bundle
           - name: macOS Intel
-            platform: macos-latest
+            platform: macos-15-intel
             cache: macos-x86_64
             args: "--target x86_64-apple-darwin"
             target: darwin-x86_64
@@ -78,7 +78,7 @@ jobs:
         uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # v1
         with:
           toolchain: 1.95.0
-          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+          targets: ${{ startsWith(matrix.platform, 'macos-') && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
       - name: Verify updater configuration and signing key
         env:

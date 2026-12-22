@@ -5,6 +5,7 @@ import ImageViewer from "@/components/ImageViewer";
 import MasterPasswordDialog from "@/components/MasterPasswordDialog";
 import MigrationConfirmDialog from "@/components/MigrationConfirmDialog";
 import PasswordDialog from "@/components/PasswordDialog";
+import { RemoteNotice } from "@/components/RemoteSourceDialog";
 import SelectionActionBar from "@/components/SelectionActionBar";
 import SolidArchiveWarningDialog from "@/components/SolidArchiveWarningDialog";
 import { Progress } from "@/components/ui/progress";
@@ -31,6 +32,7 @@ import { useViewerStore } from "@/stores/viewerStore";
 export default function HomePage() {
   const t = useI18n();
   const allImages = useViewerStore((s) => s.images);
+  const remote = useViewerStore((s) => s.remote);
   const isScanning = useViewerStore((s) => s.isScanning);
   const totalCount = useViewerStore((s) => s.totalCount);
   const infoLoaded = useViewerStore((s) => s.infoLoaded);
@@ -331,7 +333,7 @@ export default function HomePage() {
                 {t("home:imageCount", { count: images.length })}
               </span>
             )}
-            <SelectionActionBar visibleCount={images.length} />
+            {!remote && <SelectionActionBar visibleCount={images.length} />}
           </div>
           <div className="flex flex-1 overflow-hidden">
             <FolderSidebar />
@@ -350,6 +352,7 @@ export default function HomePage() {
         </>
       )}
 
+      <RemoteNotice />
       <ImageViewer />
 
       {/* Archive Password Dialog */}

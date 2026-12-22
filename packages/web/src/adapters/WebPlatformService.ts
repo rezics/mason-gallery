@@ -11,6 +11,7 @@ import type {
   ScanParams,
 } from "@mason-gallery/core";
 import { browserFullscreen } from "@mason-gallery/core/lib/fullscreen";
+import { remoteImages } from "@mason-gallery/core/lib/remoteImages";
 import type { WebFileRegistry } from "../features/gallery/types";
 import { getInitialWebLanguage } from "../features/i18n/webLocaleRoutes";
 import {
@@ -300,6 +301,7 @@ async function listLibrarySourcesWithAccess(): Promise<LibrarySource[]> {
 }
 
 export const webPlatformService: PlatformService = {
+  remoteImages,
   fullscreen: browserFullscreen,
   get capabilities() {
     return {
